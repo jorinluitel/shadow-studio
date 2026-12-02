@@ -10,6 +10,9 @@ struct NewSongSheet: View {
     @State private var backing: URL?
     @State private var lyrics = ""
     @State private var picking: Stem?
+    /// Separate from `picking`: the panel's dismissal clears this before the
+    /// result arrives, so the slot being chosen for has to outlive it.
+    @State private var showingPicker = false
 
     private enum Stem { case vocal, backing }
 
@@ -29,13 +32,13 @@ struct NewSongSheet: View {
                 GridRow {
                     Text("Vocal stem").fontWeight(.medium)
                     fileLabel(vocal, placeholder: "Required: phrases are cut from it, you're scored against it")
-                    Button("Choose…") { picking = .vocal }
+                    Button("Choose…") { picking = .vocal; showingPicker = true }
                 }
                 GridRow {
                     Text("Backing track").fontWeight(.medium)
                     fileLabel(backing, placeholder: "Optional: what you hear while you sing, and the mix")
                     HStack {
-                        Button("Choose…") { picking = .backing }
+                        Button("Choose…") { picking = .backing; showingPicker = true }
                         if backing != nil {
                             Button {
                                 backing = nil
@@ -84,7 +87,7 @@ struct NewSongSheet: View {
         .padding(24)
         .frame(width: 620)
         .fileImporter(
-            isPresented: Binding(get: { picking != nil }, set: { if !$0 { picking = nil } }),
+            isPresented: $showingPicker,
             allowedContentTypes: AudioSlicerService.supportedTypes
         ) { result in
             let which = picking
