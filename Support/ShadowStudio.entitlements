@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Required for microphone access under the Hardened Runtime. -->
+	<key>com.apple.security.device.audio-input</key>
+	<true/>
+	<!--
+	App Sandbox is off for Milestone 1 so projects can live in ~/Documents and
+	reference files can be read from anywhere without security-scoped bookmarks.
+	If you turn it on for the Mac App Store, keep audio-input and add:
+	  com.apple.security.app-sandbox = true
+	  com.apple.security.files.user-selected.read-write = true
+	-->
+</dict>
+</plist>

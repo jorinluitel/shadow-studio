@@ -1,0 +1,104 @@
+# Shadow Studio — Milestones 1–5
+
+SwiftUI app for macOS 15+ (iOS 18 ready). It slices a long reference recording into short phrases, lets you record each phrase line by line, and exports a stitched master WAV. Milestone 2 adds a karaoke script (word timings), a reference-vs-you pitch view and a per-word pronunciation check. Milestone 3 adds script projects: paste a script, narrate it sentence by sentence with style tags, and export chapter WAVs plus After Effects markers. Speech recognition is WhisperKit (`openai_whisper-base.en`, Core ML); everything else uses Apple frameworks only.
+
+**Offline:** the speech model (about 145 MB) downloads once to `~/Library/Application Support/Shadow Studio/Models`. After that, script generation and take checks run with no network (verified with network access blocked). "Read Aloud" uses the Mac's own voices (`AVSpeechSynthesizer`); for the best sound, install a Premium or Enhanced English voice in System Settings ▸ Accessibility ▸ Spoken Content.
+
+## Script projects (Milestone 3)
+- **New Script Project (⌘N):** paste text. `#` headings start chapters. `[normal] [fast] [slow] [whisper] [dramatic]` before a sentence (or alone on the line above) set how to read it; unknown tags are listed and left out. Sentences split at `. ! ?`; sentences over 28 words split at `, ; :`.
+- **Suggest Tags (optional):** adds tags into the text for you to check, from explicit cues only (`!`, `...`, "whispered", "shouted", "suddenly"…). Each rule can be switched off.
+- **Practice:** 3-line teleprompter (previous / current / next with its tag), karaoke sweep at your WPM (slider, default 145) × the style's pace (fast 1.25, slow 0.80, whisper 0.85, dramatic 0.95). R reads the line aloud. Keys 1–5 change the line's style.
+- **Coaching:** each take's pace (words per minute, silence trimmed) and loudness are compared with your own usual delivery (median of your clear takes, after 3). A `[slow]` line read too fast or a `[whisper]` line read too loud gets a note. Starting tolerances: ±10% pace, whisper at least 4 dB quieter.
+- **Export:** full master WAV, one chapter (`01_The_Midnight_Train.wav`), or all chapters + master. Each WAV gets `<name>_markers.jsx` (After Effects: File ▸ Scripts ▸ Run Script File with the comp open; select the audio layer to put markers on it) and `<name>_markers.csv`.
+
+## Milestone 4
+- **Export… (⌘E):** a window with every export setting.
+  - **Format:** WAV 24-bit, WAV 16-bit or AAC (.m4a). MP3 isn't offered because macOS has no built-in MP3 encoder.
+  - **Clean-up:** trim the silence around each take (on by default). Even out take loudness: each style is levelled on its own, so whispers stay quieter and dramatic lines bigger. Final loudness: off, −14, −16, −19 or −23 LUFS, with peaks kept under −1 dBFS.
+  - **Gaps:** between phrases, between chapters, and at the start and end.
+- **Markers & subtitles, only when ticked:**
+  - After Effects (`.jsx`), DaVinci Resolve (`_resolve_markers.edl`), subtitles (`.srt`) and `.csv`.
+  - Resolve: choose the timeline frame rate and the start (01:00:00:00 by default), then import with Timeline ▸ Import ▸ Timeline Markers from EDL. Marker colours show the delivery style.
+  - Subtitles: one per sentence, split when longer than two lines of 42 characters.
+  - "Add Markers" in the Takes panel writes them for the last export afterwards.
+- **Karaoke pace:** "Match my pace" (on by default) sets the WPM from your own clear takes after 3 of them. Moving the slider yourself switches it off.
+- **Edit Script… (⇧⌘E, script projects):**
+  - Before you apply, it shows what will change.
+  - Unchanged sentences keep their takes. A reworded sentence keeps its takes, which are checked again against the new words.
+  - A style tag in the script wins; otherwise a style picked with keys 1–5 stays.
+  - Takes of removed sentences go to the Trash. The old script is kept as `script.previous.md`.
+- **Microphone and speakers:** Shadow Studio ▸ Settings (⌘,), or the device menu next to the level meter.
+  - A chosen mic records through a capture session; the system default uses the audio engine as before.
+  - Read Aloud now plays through the app's own output, so it follows the chosen speakers.
+  - If a mic opens but sends no sound for 3 s, the take is dropped with a message.
+- **Hands-free (⇧⌘H):**
+  - The loop: cue (reference, or the line read aloud if ticked), record, stop after 1.2 s of quiet, next phrase.
+  - **Space** pauses or continues, **Esc** stops. Moving to a phrase by hand pauses it.
+  - No speech for 8 s: the take is thrown away and hands-free pauses.
+  - Optionally skips phrases that already have a take.
+
+## Milestone 5
+- **Pitch views:** a menu on the pitch card switches between six views, and the choice is remembered.
+  - **Melody lane** (default): the reference's syllables are bars, high or low in its own voice. Your voice is a green dot. A bar turns green when you hit it and orange when you're off.
+  - **Word arrows:** ↗ ↘ → under each word: the reference on top, you underneath (green when they match).
+  - **Difference line:** your pitch minus the reference's, moment by moment, around a ±2-semitone match band, with "in the band x% of the time".
+  - **Shape:** both voices squeezed into their own range, so only rise and fall are compared.
+  - **Live needle:** a tuner showing above or below the reference right now (after a take: the average and time in the band).
+  - **Overlay:** the original chart.
+- **How voices are compared:**
+  - Always within each speaker's own range (semitones from their own middle), so a deep voice shadowing a high one isn't wrong.
+  - Your take is lined up with the reference word by word, using where each word was heard. Takes checked before Milestone 5 get those timings filled in when shown.
+  - The pitch tracker's octave slips are folded back.
+  - Script projects compare with the Mac voice reading the line (worked out silently). There, word arrows show your own intonation only.
+- **Fix (F):** loops the missed and close words of the selected take, or the words you ⌘-click.
+  - Each round plays the stretch, starting one word before the first wrong word (script projects: the Mac voice reads it), then records you and stops when you go quiet.
+  - Only those words are checked, for the words and for how the pitch moves. Fragments of up to 4 words are checked leniently ("close" passes).
+  - It loops until they pass. Space pauses, Esc or F stops.
+  - British spellings now match the recogniser's US spelling ("harbour" = "harbor"), in every take check.
+- **When the words pass** (Settings ▸ Fix loop):
+  - **Practice only** (default): nothing is saved.
+  - **Record the whole phrase:** one hands-free take of the whole line.
+  - **Patch into my take:** the passing attempt is joined into the selected take at the pauses, with matched loudness and blended joins. Several cut positions are tried and each is listened back to, so no word is clipped and no scrap of the old take is left. The result is saved as a new take; the original is unchanged, so play it and star it if it sounds right.
+  - **Ask me each time.**
+
+## Milestone 6: song projects (singing)
+- **New Song Project** (⌥⌘N, or the welcome screen): a vocal stem (the singer alone, required), a backing track (optional) and pasted lyrics (optional). The stems are copied into `stems/`.
+  - Phrases are cut from the vocal at its breaths.
+  - Lyrics are spread over the phrases at once; after the Mac has listened to each phrase they're matched again using the words it caught (labels like `[Chorus]` are skipped; phrases you've already sung keep their words). Double-click a phrase's lyrics to fix them.
+- **Melody card:** the singer's notes as named bars on a piano roll (C4, E♭4…), your voice over them, notes turning green / orange / red. Any octave counts, so you can sing an octave below or above.
+- **Tuner** while you sing or play a take back: the note you're on, the note to aim for, and how many cents flat or sharp.
+- **Record (Space):** the backing starts 1.5 s before the phrase, with the original singer quietly as a guide; the take stops itself just after the phrase. Use headphones (a warning shows when playing through the built-in speakers).
+- **Score:** pitch (full credit within 35 cents of the note, none beyond 100), plus timing (how early or late your phrase sat) and how much of the phrase you sang. Good at 75+, worth a listen at 50–75. The card says e.g. "pitch 92% · 15¢ flat · 80 ms late".
+- **R** plays the phrase (singer + backing); **P** plays your take over the backing, in the key you sang it in.
+- **Key:** −6 to +6 semitones (Song menu, ⌥⌘↑ / ⌥⌘↓, or the controls under the melody). The backing, the guide and the notes you're scored against all move together; the card shows the phrase's range before and after. Takes scored in another key say so.
+- **Levels:** guide singer while recording, backing, and the singer on R.
+- **Export Song:** your vocal alone on the song's timeline, and your vocal over the backing (transposed to your key), both 48 kHz 24-bit WAV, full song length.
+- Hands-free and Fix stay speech features for now.
+
+## Layout
+- `Sources/StudioCore/Models`: `ProjectSession` (audio / script kind, chapters), `PhraseClip`, `SlicerSettings`, `SongInfo` (stems, lyrics, key, levels, `SingingEvaluation`), `Analysis` (`TimedWord`, `PitchPoint`, `WordMatchStatus`, `TakeEvaluation`, `DeliveryStyle`)
+- `Sources/StudioCore/Services`: `AudioSlicerService`, `AudioEngineManager`, `AudioExportService`, `AudioSupport` (progress jobs, format helpers, waveform peaks), `SyntheticSpeech` (test audio), `PitchTrackerService` (YIN on vDSP, 75–500 Hz for speech, 65–1,050 Hz for singing, 30 ms / 10 ms), `TranscriptionService` (WhisperKit), `PronunciationEvaluator` (word alignment, matched/close/missed), `StyleProfileService` (script parsing, sentence splitting, tags, auto-suggest), `DeliveryCoach` (pace / loudness notes), `MarkerExportService` (.jsx / .edl / .srt / .csv), `LineSpeaker` (offline voice rendered to audio), `LoudnessMeter` (BS.1770 / R128), `ScriptRevision` (script edits keep takes), `SpeechEndDetector` (hands-free), `AudioDeviceService` + `CaptureRecorder` (macOS device choice), `PitchAnalysis` (melody notes, word directions, shape, difference, time alignment), `FixLoop` (stretches, lenient checks, word timings), `TakePatcher` (splicing an attempt into a take), `SingingScorer` (+ `MusicNote`: note names, cents, held notes), `LyricsAligner`, `SongMixer` (song export, offline transposing), `SongProjectBuilder`
+- `Sources/ShadowStudio/ViewModels`: `StudioViewModel`
+- `Sources/ShadowStudio/Views`: `ContentView`, `PhraseSidebar`, `PracticeDeckView`, `TakesInspector`, `WaveformViews`, `TeleprompterView`, `PitchContourView`, `NewScriptSheet` (new / edit), `NewSongSheet`, `SongViews` (melody card, tuner, key and levels), `ExportSheet`, `SettingsView`
+- `Sources/SlicerCheck`: command-line slicer check
+- `Tests/StudioCoreTests`: Swift Testing suite
+- `Support/AppIcon.icns`: the app icon, made from `Support/Icon/shadow-studio.jpeg` by `scripts/make-icon.py` (re-run it after changing the image)
+- `Support/Info.plist` (`NSMicrophoneUsageDescription`), `Support/ShadowStudio.entitlements` (`com.apple.security.device.audio-input`)
+
+## Build and run
+```bash
+scripts/build-app.sh && open build/ShadowStudio.app   # signed .app with Hardened Runtime + mic entitlement
+scripts/test.sh                                       # 122 tests
+swift run SlicerCheck                                 # end-to-end slicer check
+swift run SlicerCheck --transcribe <projectDir> 5     # script + pitch for 5 phrases (read-only)
+swift run SlicerCheck --evaluate take.wav "script"    # score one recording against a script
+swift run SlicerCheck --new-script <folder> "text"    # make a script project without the UI
+swift run SlicerCheck --new-song <folder> vocal.wav [backing.wav] --lyrics "…"  # make a song project
+```
+With Xcode, open `Package.swift`, choose the **ShadowStudio** scheme and run. The command-line equivalents are `xcodebuild -scheme ShadowStudio -destination 'platform=macOS' build` and, for the shared core on iOS, `xcodebuild -scheme StudioCore -destination 'generic/platform=iOS' build`.
+The linker embeds Info.plist in the binary, so the mic prompt appears when running from Xcode as well.
+
+## Keys
+Space = record/stop · R = play reference (script projects: read the line aloud) · P = play my take · F = fix wrong words (⌘-click words to choose) · ← / → = previous/next phrase · 1–5 = delivery style · ⌘J = next unrecorded · ⌥→ = next to redo · ⌘N = new script project · ⌥⌘N = new song project · ⌥⌘↑ / ⌥⌘↓ = song key · ⌘O = import · ⇧⌘O = open project · ⌘E = export… · ⇧⌘E = edit script · ⇧⌘H = hands-free (Space pause / continue, Esc stop) · ⌘, = settings · ⇧⌘K = generate karaoke script · double-click the script to correct it
+
+Projects are saved in `~/Documents/Shadow Studio/<name>/`, which holds `session.json` (scripts and take scores are saved there; pitch is recomputed on demand), `reference/` (audio projects), `script.md` (script projects), `stems/` (song projects), `takes/` and `exports/`.
