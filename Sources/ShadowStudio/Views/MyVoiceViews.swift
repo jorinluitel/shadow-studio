@@ -201,6 +201,8 @@ struct VoiceSampleRecorder: View {
         }
         .padding(24)
         .frame(width: 520)
+        // Opened from the one-line My Voice bar too: don't inherit its line limit.
+        .lineLimit(nil)
         .onAppear { model.voiceSampleMessage = nil }
         .onDisappear { model.cancelVoiceSampleRecording() }
     }
