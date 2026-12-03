@@ -207,7 +207,7 @@ Every take is checked automatically, on your Mac, with no internet needed after 
 
 Use the menu on the pitch card to choose a view. The app remembers your choice.
 
-![Four of the pitch views on the same take: Melody lane, Word arrows, Difference line and Shape](guide/pitch-views.png)
+![All six pitch views on the same take: Melody lane, Word arrows, Difference line, Shape, Live needle and Overlay](guide/pitch-views.png)
 
 | View | Shows |
 |---|---|
