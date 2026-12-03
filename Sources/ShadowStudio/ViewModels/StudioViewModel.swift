@@ -782,7 +782,12 @@ final class StudioViewModel {
 
     func playReference() {
         if isScriptProject { speakCurrentLine(); return }
-        if useMyVoice { playMyVoiceReference(); return }
+        if useMyVoice, myVoiceApplies { playMyVoiceReference(); return }
+        playOriginalReference()
+    }
+
+    /// The reference as recorded (the singer and backing in a song).
+    func playOriginalReference() {
         if isSongProject { playSongPhrase(); return }
         guard let url = activeClip?.referenceClipURL else { return }
         do {
@@ -1367,9 +1372,22 @@ final class StudioViewModel {
         handsFreeHeardSpeech = false
         if isScriptProject {
             if handsFreeReadAloud { speakCurrentLine() } else { listenSoon(after: 0.6) }
-        } else if activeClip?.referenceClipURL != nil {
-            playReference()
-            if transport != .playingReference { listenSoon() }
+        } else if let clip = activeClip, clip.referenceClipURL != nil {
+            let token = handsFreeToken
+            let started = cueInMyVoice(
+                clip,
+                message: { [weak self] in self?.handsFreeMessage = $0 },
+                stillWanted: { [weak self] in self?.handsFree == .cue && self?.handsFreeToken == token },
+                play: { [weak self] mine in
+                    guard let self else { return }
+                    if let mine { self.playConverted(mine, clip: clip) } else { self.playOriginalReference() }
+                    if self.transport != .playingReference { self.listenSoon() }
+                }
+            )
+            if !started {
+                playOriginalReference()
+                if transport != .playingReference { listenSoon() }
+            }
         } else {
             listenSoon()
         }
@@ -1547,12 +1565,24 @@ final class StudioViewModel {
                 }
             }
         } else if let url = clip.referenceClipURL {
-            do {
-                try audio.play(url: url, from: section.start, to: section.end, speed: speed)
-                transport = .playingReference
-            } catch {
-                fixListenSoon()
+            // The converted phrase has the reference's exact length, so the
+            // section's times hold in either.
+            let play: @MainActor (URL?) -> Void = { [weak self] mine in
+                guard let self else { return }
+                do {
+                    try self.audio.play(url: mine ?? url, from: section.start, to: section.end, speed: self.speed)
+                    self.transport = .playingReference
+                } catch {
+                    self.fixListenSoon()
+                }
             }
+            let started = cueInMyVoice(
+                clip,
+                message: { [weak self] in self?.fixMessage = $0 },
+                stillWanted: { [weak self] in self?.fix == .cue && self?.fixToken == token },
+                play: play
+            )
+            if !started { play(nil) }
         } else {
             fixListenSoon()
         }
@@ -2418,6 +2448,35 @@ extension StudioViewModel {
         }
     }
 
+    /// Hands-free and Fix cues with "My voice" on: plays the phrase in your
+    /// voice, waiting (with a message) while it's made. `play` gets nil when
+    /// it can't be made (too few takes, or the conversion failed): play the
+    /// original then. False when "My voice" isn't in use (nothing was done).
+    func cueInMyVoice(
+        _ clip: PhraseClip,
+        message: @escaping @MainActor (String?) -> Void,
+        stillWanted: @escaping @MainActor () -> Bool,
+        play: @escaping @MainActor (URL?) -> Void
+    ) -> Bool {
+        guard useMyVoice, myVoiceApplies, myVoiceInstalled, clip.referenceClipURL != nil else { return false }
+        if let url = myVoiceURL(for: clip) {
+            play(url)
+            prefetchMyVoice(after: clip.index)
+            return true
+        }
+        // Rough wait: this Mac's last conversion speed, else a base M1's.
+        let rate = myVoiceLastTiming.map { $0.seconds / max(0.5, $0.length) } ?? 4.5
+        message("Making phrase \(clip.index + 1) in your voice… (about \(max(5, Int((clip.duration * rate).rounded()))) s)")
+        Task {
+            let url = await buildMyVoiceSample() ? await convertForMyVoice(clip) : nil
+            guard stillWanted() else { return }
+            message(nil)
+            play(url)
+            prefetchMyVoice(after: clip.index)
+        }
+        return true
+    }
+
     /// Makes the next two phrases ready while you work on this one
     /// (the helper does one at a time, in order).
     private func prefetchMyVoice(after index: Int) {
@@ -2458,7 +2517,7 @@ extension StudioViewModel {
         return url
     }
 
-    private func playConverted(_ url: URL, clip: PhraseClip) {
+    func playConverted(_ url: URL, clip: PhraseClip) {
         do {
             if isSongProject, let info = song {
                 // Already in your key; the backing is transposed to match.

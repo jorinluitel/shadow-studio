@@ -23,5 +23,6 @@ Parked ideas. Nothing here is built yet; each gets discussed before it's built.
 ## Reference in my voice — built (Milestone 7)
 *Agreed and built 2026-12-03.*
 - Seed-VC voice conversion, your voice learned from your best takes, converted when you first play a phrase (plus the next two ahead).
-- Possible later: use "my voice" in Hands-free and Fix too; convert the whole project in the background as an option; script projects in your voice through Apple's Personal Voice; a short "read this" sample in Settings for projects with no takes yet; faster conversion (a Core ML / MLX port of the model, or a smaller model) since a base M1 needs about 4–5× the phrase length.
+- Hands-free and Fix use it too (added the same day).
+- Possible later: convert the whole project in the background as an option; script projects in your voice through Apple's Personal Voice; a short "read this" sample in Settings for projects with no takes yet; faster conversion (a Core ML / MLX port of the model, or a smaller model) since a base M1 needs about 4–5× the phrase length.
 
