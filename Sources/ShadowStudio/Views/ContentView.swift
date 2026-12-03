@@ -6,6 +6,8 @@ import UniformTypeIdentifiers
 struct ContentView: View {
     @Bindable var model: StudioViewModel
     @State private var showInspector = true
+    @State private var isDropTargeted = false
+    @Environment(\.undoManager) private var undoManager
 
     var body: some View {
         Group {
@@ -38,7 +40,7 @@ struct ContentView: View {
                         } label: {
                             Label("Takes", systemImage: "sidebar.right")
                         }
-                        .help("Show or hide the takes inspector")
+                        .help("Show or hide the takes inspector (⌃⌘I)")
                     }
                 }
             } else {
@@ -48,6 +50,23 @@ struct ContentView: View {
         .overlay {
             if model.isSlicing { SlicingOverlay(model: model) }
         }
+        // Drop an audio file to import it, or a project folder to open it.
+        .dropDestination(for: URL.self) { urls, _ in
+            guard let url = urls.first, !model.isModalOpen else { return false }
+            model.openDropped(url)
+            return true
+        } isTargeted: { isDropTargeted = $0 }
+        .overlay {
+            if isDropTargeted {
+                RoundedRectangle(cornerRadius: 12)
+                    .strokeBorder(Color.accentColor, lineWidth: 3)
+                    .padding(6)
+                    .allowsHitTesting(false)
+            }
+        }
+        .focusedSceneValue(\.studioWindowReady, !model.isModalOpen)
+        .onAppear { model.undoManager = undoManager }
+        .onChange(of: undoManager) { _, manager in model.undoManager = manager }
         .sheet(isPresented: $model.isShowingEditScript) {
             NewScriptSheet(model: model, isEditing: true)
         }
@@ -79,14 +98,26 @@ struct ContentView: View {
             }
         }
         .alert(
-            "Shadow Studio",
+            Self.alertParts(model.alertMessage).title,
             isPresented: Binding(get: { model.alertMessage != nil }, set: { if !$0 { model.alertMessage = nil } }),
             presenting: model.alertMessage
         ) { _ in
             Button("OK", role: .cancel) {}
         } message: { message in
-            Text(message)
+            Text(Self.alertParts(message).detail)
         }
+    }
+
+    /// Mac alerts state the point in the title and explain below it: the
+    /// message's first clause becomes the title, the rest the text.
+    static func alertParts(_ message: String?) -> (title: String, detail: String) {
+        let m = (message ?? "").trimmingCharacters(in: .whitespaces)
+        let cut = [": ", ". "].compactMap { m.range(of: $0) }.min { $0.lowerBound < $1.lowerBound }
+        guard let cut, m.distance(from: m.startIndex, to: cut.lowerBound) <= 90 else {
+            return (m.hasSuffix(".") ? String(m.dropLast()) : m, "")
+        }
+        let rest = m[cut.upperBound...].trimmingCharacters(in: .whitespaces)
+        return (String(m[..<cut.lowerBound]), rest.prefix(1).uppercased() + rest.dropFirst())
     }
 }
 
@@ -110,7 +141,9 @@ private struct WelcomeView: View {
                     .frame(maxWidth: 520)
             }
 
-            GroupBox {
+            if !model.recentProjects.isEmpty { recents }
+
+            DisclosureGroup("Slicing options for imported audio") {
                 VStack(alignment: .leading, spacing: 14) {
                     Toggle("Set silence threshold automatically", isOn: $model.slicerSettings.automaticThreshold)
                         .help("Measures each recording's background level (music, room noise) and picks the threshold that cuts at real pauses.")
@@ -145,9 +178,8 @@ private struct WelcomeView: View {
                         }
                     }
                 }
-                .padding(8)
-            } label: {
-                Text("Slicing")
+                .padding(.top, 8)
+                .padding(.leading, 4)
             }
             .frame(maxWidth: 520)
 
@@ -182,7 +214,7 @@ private struct WelcomeView: View {
                 }
                 .controlSize(.large)
             }
-            Text("Audio: WAV, MP3, M4A or AAC · Script: paste text, # headings make chapters · Song: a vocal stem, optional backing and lyrics · projects are saved in Documents ▸ Shadow Studio")
+            Text("Audio: WAV, MP3, M4A or AAC (or drop a file here) · Script: paste text, # headings make chapters · Song: a full song or its vocal stem · projects are saved in Documents ▸ Shadow Studio")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
             #if os(macOS)
@@ -208,6 +240,39 @@ private struct WelcomeView: View {
         }
         .padding(40)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    /// Recently opened projects, like Xcode's and Logic's start windows.
+    private var recents: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Recent Projects")
+                .font(.headline)
+            VStack(spacing: 0) {
+                ForEach(Array(model.recentProjects.prefix(5).enumerated()), id: \.element) { i, url in
+                    if i > 0 { Divider() }
+                    Button {
+                        model.openProject(at: url)
+                    } label: {
+                        HStack(spacing: 10) {
+                            Image(systemName: "folder.fill").foregroundStyle(.tint)
+                            Text(url.lastPathComponent).lineLimit(1)
+                            Spacer()
+                            Text(url.deletingLastPathComponent().lastPathComponent)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                        }
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .help(url.path)
+                }
+            }
+            .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
+        }
+        .frame(maxWidth: 520)
     }
 }
 

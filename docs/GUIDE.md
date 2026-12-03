@@ -153,7 +153,7 @@ If there aren't enough takes yet, or a conversion fails, the app plays the origi
 - On the welcome screen you can set the phrase length, the minimum pause and the silence threshold before importing.
 - Lower the threshold if quiet words get cut off. Raise it if phrases run together.
 
-**Opening and closing:** use **File ▸ Open Project Folder… (⇧⌘O)** for a saved project, and **File ▸ Close Project (⇧⌘W)** to close one.
+**Opening and closing:** use **File ▸ Open Project… (⌘O)** or **File ▸ Open Recent** for a saved project (the welcome screen lists recent ones too), and **File ▸ Close Project (⇧⌘W)** to close one. You can also drop a project folder or an audio file on the window.
 
 ---
 
@@ -224,7 +224,7 @@ After **Create Song Project**, the progress shows while the Mac separates the si
 
 ![Separating the singer from the music: a progress bar at 28% with a Cancel button](guide/song-separating.png)
 
-The splitter is listed in **Settings ▸ Song splitter**, with its size and **Remove…**:
+The splitter is listed in **Settings ▸ Song Splitter**, with its size and **Remove…**:
 
 <img src="guide/song-splitter-settings.png" width="520" alt="Settings ▸ Song splitter: Ready, with its size and a Remove button">
 
@@ -232,6 +232,7 @@ The splitter is listed in **Settings ▸ Song splitter**, with its size and **Re
 
 - **Phrases** are cut at the singer's breaths. The lyrics are matched to the phrases. Double-click a phrase's lyrics to fix them.
 - **Melody card:** the singer's notes as named bars (C4, E♭4…), with your voice drawn over them. Any octave counts.
+- **Other views:** the menu next to **Melody** switches to **Difference line**, **Live needle** or **Overlay**. Word arrows and Shape are for speech, so songs don't have them.
 - **Tuner:** the note you're on, the note to aim for, and how many cents flat or sharp.
 - **Record (Space):**
   - The backing starts 1.5 seconds early, with the singer quietly as a guide.
@@ -281,6 +282,8 @@ Use the menu on the pitch card to choose a view. The app remembers your choice.
 | **Live needle** | a tuner: above or below the reference right now |
 | **Overlay** | both pitch lines on one chart |
 
+To set the view for speech and for songs in one place, or to switch to the live needle every time you record, open **Settings ▸ Practice ▸ Pitch view**.
+
 ---
 
 ## Hands-free
@@ -313,7 +316,7 @@ To control it:
 
 ![Fix on a phrase whose words were all missed: the words being fixed are outlined and the Fix bar says what it's doing](guide/fix.png)
 
-When the words pass, the app does what you chose in **When the words pass** on the Fix bar (the same setting as **Settings ▸ Fix loop**). To re-record only the wrong words, choose **Patch into my take**:
+When the words pass, the app does what you chose in **When the words pass** on the Fix bar (the same setting as **Settings ▸ Practice**). To re-record only the wrong words, choose **Patch into my take**:
 - **Practice only** (the default): nothing is saved.
 - **Record the whole phrase:** one more take of the full line.
 - **Patch into my take:** the good attempt is joined into your take with smooth joins and matched loudness. It's saved as a new take, and your original is kept.
@@ -325,17 +328,17 @@ When the words pass, the app does what you chose in **When the words pass** on t
 
 **Phrase list (left)**
 
-- **All** or **To redo**. "To redo" lists phrases whose chosen take scored under 85%.
-- **Next unrecorded (⌘J)** and **Next to redo (⌥→)** jump to the next phrase that needs work.
+- **All** or **To Retry**. "To Retry" lists phrases whose chosen take scored under 85%.
+- **Next Unrecorded (⌘J)** and **Next to Retry (⌥⌘→)** jump to the next phrase that needs work.
 - Script projects group phrases by chapter, with progress for each chapter.
 
 **Takes panel (right, toolbar ▸ Takes)**
 
 - Lists every take of the phrase. Click one to play it.
 - **★** marks the take used in the export.
-- The trash button moves a take to the Trash.
+- The trash button moves a take to the Trash (with its kept recording, if it was edited). **Edit ▸ Undo** brings it back.
 - The waveform button (or right-click ▸ **Edit Take…**) opens the take in the editor; see [Editing a take](#editing-a-take). Edited takes show a ✂.
-- Also has **Export…**, **Show in Finder** and **Open Project Folder**.
+- Also has **Export…** (with **Stop** while it runs), **Show in Finder** for the last export, and **Show Project in Finder**.
 
 ---
 
@@ -354,7 +357,8 @@ The take editor shows the reference phrase above your take, on the same time sca
 - **Match Reference Length** stretches or squeezes your voice (first sound to last) to the reference's length **without changing its pitch**. The quiet before and after stays as it is. In song projects the take is also moved so your voice starts where the singer's does.
 
   ![After Match Reference Length: your voice is stretched to the reference's length, pitch unchanged, and the take lines up with the reference](guide/take-editor-matched.png)
-- **Undo / Redo (⌘Z / ⇧⌘Z)** go back through every edit, named ("Undo Fade Out").
+- **Edit ▸ Undo / Redo (⌘Z / ⇧⌘Z)**, or the buttons, go back through every edit, named ("Undo Fade Out").
+- **Keyboard:** click the take, then **← / →** move where Play starts and **⇧← / ⇧→** select.
 - **Save (⌘S)** writes the take and checks it again. The first time a take is saved, the recording is kept in `takes/originals/`; **Revert to Recording** brings it back (and can be undone too). **Cancel** asks before throwing edits away.
 
 ---
@@ -412,18 +416,23 @@ Open **Shadow Studio ▸ Settings (⌘,)**.
 | **1–5** | delivery style (script projects) |
 | **⌥⌘M** | My Voice on / off |
 | **⌘J** | next unrecorded phrase |
-| **⌥→** | next phrase to redo |
+| **⌥⌘→** | next phrase to retry |
 | **⇧⌘H** | start Hands-free (**Esc** stops) |
 | **⌘N** | new script project |
 | **⌥⌘N** | new song project |
-| **⌘O** | import reference audio |
-| **⇧⌘O** | open a project |
+| **⌘O** | open a project (**File ▸ Open Recent** lists recent ones) |
+| **⇧⌘I** | import reference audio (or drop an audio file on the window) |
 | **⇧⌘W** | close the project |
 | **⌘E** | export |
+| **⇧⌘R** | show the project in Finder |
+| **⌃⌘S / ⌃⌘I** | show or hide the phrase list / the takes panel |
+| **⌘Z / ⇧⌘Z** | undo / redo (deleting or starring a take, a delivery style, edits in the take editor) |
 | **⇧⌘E** | edit script |
 | **⇧⌘K** | generate karaoke script |
 | **⌥⌘↑ / ⌥⌘↓** | song key up / down |
 | **⌘,** | settings |
+
+Every shortcut is also on the menus (**Transport**, **Script**, **Song**), which show the key next to each command.
 
 ---
 

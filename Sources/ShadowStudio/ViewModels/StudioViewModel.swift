@@ -335,7 +335,65 @@ final class StudioViewModel {
     /// The "New Song Project" sheet is open.
     var isShowingNewSong = false
     /// The take open in the waveform editor.
-    var takeEditor: TakeEditorModel?
+    var takeEditor: TakeEditorModel? {
+        didSet { if oldValue !== takeEditor { oldValue?.forgetUndoSteps() } }
+    }
+    /// The take waiting for "Move to Trash?" in the takes inspector.
+    var takeToDelete: Int?
+    /// The voice-sample recorder sheet is open (from the My Voice bar or Settings).
+    var isShowingVoiceSample = false
+
+    // MARK: Window, menus and undo
+
+    /// The main window's undo manager (Edit ▸ Undo for take and style changes).
+    @ObservationIgnored weak var undoManager: UndoManager?
+
+    /// A sheet, dialog or alert is up over the main window, so the menu
+    /// commands (and their single-key shortcuts) step aside for it.
+    var isModalOpen: Bool {
+        isShowingNewScript || isShowingEditScript || isShowingExport || isShowingNewSong
+            || takeEditor != nil || takeToDelete != nil || isShowingVoiceSample
+            || fileDialog != nil || alertMessage != nil || isSlicing
+    }
+
+    /// Projects opened recently, newest first (File ▸ Open Recent and the welcome screen).
+    private(set) var recentProjects: [URL] = StudioViewModel.loadRecentProjects()
+
+    private static func loadRecentProjects() -> [URL] {
+        let paths = UserDefaults.standard.stringArray(forKey: Keys.recentProjects) ?? []
+        return paths.map { URL(fileURLWithPath: $0, isDirectory: true) }
+            .filter { FileManager.default.fileExists(atPath: $0.appending(path: ProjectSession.fileName).path) }
+    }
+
+    private func noteRecentProject(_ path: String) {
+        let url = URL(fileURLWithPath: path, isDirectory: true).standardizedFileURL
+        recentProjects = Array(([url] + recentProjects.filter { $0.standardizedFileURL != url }).prefix(10))
+        UserDefaults.standard.set(recentProjects.map(\.path), forKey: Keys.recentProjects)
+    }
+
+    func clearRecentProjects() {
+        recentProjects = []
+        UserDefaults.standard.removeObject(forKey: Keys.recentProjects)
+    }
+
+    /// The Export sheet has something to export (the menu item, the
+    /// inspector button and the sheet agree).
+    var canExport: Bool {
+        guard hasSession, !isExporting else { return false }
+        if isSongProject { return songExportableCount > 0 }
+        return completedCount > 0 || (exportInMyVoice && myVoiceInstalled)
+    }
+
+    /// Work that quitting would cut short, for the "Quit anyway?" alert.
+    var unfinishedWork: String? {
+        if isExporting { return "An export is still running. Quitting stops it, and the unfinished file is removed." }
+        if isSlicing { return (splitProgress != nil ? "The song is still being separated" : "The reference is still being cut into phrases") + ". Quitting stops it, and the new project isn't made." }
+        if myVoiceBatch != nil { return "Phrases are still being made in your voice. Quitting stops it; the ones already made are kept." }
+        if myVoiceSetupStep != nil { return "My Voice is still being set up. Quitting stops it; you can set it up again later." }
+        if songSplitterSetupStep != nil { return "The song splitter is still being set up. Quitting stops it; you can set it up again later." }
+        if takeEditor?.isEdited == true { return "Your edits to a take aren't saved. Quitting discards them." }
+        return nil
+    }
     /// Song time of the take being recorded's first sample (once the backing started).
     private(set) var liveSongStart: TimeInterval?
     /// Where the backing started for the take being recorded (song seconds).
@@ -354,6 +412,7 @@ final class StudioViewModel {
     private enum Keys {
         static let fixAfterPass = "fixAfterPass"
         static let lastProject = "lastProjectPath"
+        static let recentProjects = "recentProjects"
         static let autoAdvance = "autoAdvance"
         static let scriptWPM = "scriptWPM"
         static let matchMyPace = "matchMyPace"
@@ -587,7 +646,7 @@ final class StudioViewModel {
     // MARK: - Projects
 
     func restoreLastProject() {
-        guard session == nil, let path = UserDefaults.standard.string(forKey: Keys.lastProject) else { return }
+        guard session == nil, !isSlicing, let path = UserDefaults.standard.string(forKey: Keys.lastProject) else { return }
         let dir = URL(fileURLWithPath: path, isDirectory: true)
         guard FileManager.default.fileExists(atPath: dir.appending(path: ProjectSession.fileName).path) else { return }
         openProject(at: dir, quiet: true)
@@ -609,7 +668,12 @@ final class StudioViewModel {
                 if !quiet { alertMessage = "“\(directory.lastPathComponent)” isn't a Shadow Studio project. Choose a folder inside Documents ▸ Shadow Studio (it has a session.json)." }
                 return
             }
-            let loaded = try ProjectSession.load(from: folder)
+            var loaded = try ProjectSession.load(from: folder)
+            // "Recorded" follows the takes on disk; older or hand-edited
+            // sessions can disagree, which threw the counts off.
+            let before = loaded.clips.map(\.isCompleted)
+            for i in loaded.clips.indices { loaded.clips[i].normalizeTakeSelection() }
+            if loaded.clips.map(\.isCompleted) != before { try? loaded.save() }
             // An export interrupted by quitting leaves a half-written file.
             let exports = (try? FileManager.default.contentsOfDirectory(at: loaded.exportsDirectory, includingPropertiesForKeys: nil)) ?? []
             for file in exports where file.lastPathComponent.hasSuffix(".partial.wav") {
@@ -618,11 +682,13 @@ final class StudioViewModel {
             stopAll()
             stopGeneratingScripts()
             coachingNotes = [:]
+            clearProjectState()
             session = loaded
             slicerSettings = loaded.slicerSettings
             activeIndex = loaded.clips.firstIndex { !$0.isCompleted } ?? 0
             activeClipChanged()
             UserDefaults.standard.set(loaded.outputDirectoryURL.path, forKey: Keys.lastProject)
+            noteRecentProject(loaded.outputDirectoryURL.path)
             updateLearnedPace()
             // Carry on with a script that was started before.
             if loaded.clips.contains(where: \.isTranscribed), loaded.clips.contains(where: { !$0.isTranscribed }) {
@@ -639,8 +705,31 @@ final class StudioViewModel {
         stopGeneratingScripts()
         session = nil
         activeIndex = 0
-        lastExport = nil
+        clearProjectState()
         UserDefaults.standard.removeObject(forKey: Keys.lastProject)
+    }
+
+    /// What belongs to the open project only: its last export and undo steps.
+    private func clearProjectState() {
+        lastExport = nil
+        lastSongExport = nil
+        lastTakeResult = nil
+        undoManager?.removeAllActions(withTarget: self)
+    }
+
+    /// A file or folder dropped on the window (or the Dock icon): a project
+    /// folder opens, an audio file is imported as a new reference project.
+    func openDropped(_ url: URL) {
+        if (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true {
+            openProject(at: url)
+            return
+        }
+        let type = UTType(filenameExtension: url.pathExtension)
+        guard let type, AudioSlicerService.supportedTypes.contains(where: { type.conforms(to: $0) }) else {
+            alertMessage = "“\(url.lastPathComponent)” isn't an audio file. Drop a WAV, MP3, M4A or AAC recording, or a project folder."
+            return
+        }
+        importReference(url)
     }
 
     /// Creates a project folder for `sourceURL` and slices it into phrases.
@@ -689,6 +778,7 @@ final class StudioViewModel {
                 activeClipChanged()
                 lastExport = nil
                 UserDefaults.standard.set(directory.path, forKey: Keys.lastProject)
+                noteRecentProject(directory.path)
                 generateScripts()
             } catch is CancellationError {
                 try? FileManager.default.removeItem(at: directory)
@@ -731,6 +821,7 @@ final class StudioViewModel {
             activeIndex = 0
             activeClipChanged()
             UserDefaults.standard.set(directory.path, forKey: Keys.lastProject)
+            noteRecentProject(directory.path)
             isShowingNewScript = false
         } catch {
             alertMessage = "Couldn't create the script project: \(error.localizedDescription)"
@@ -994,6 +1085,14 @@ final class StudioViewModel {
 
     func selectTake(_ takeIndex: Int) {
         guard var s = session, s.clips[activeIndex].userTakes.indices.contains(takeIndex) else { return }
+        let previous = s.clips[activeIndex].selectedTakeIndex
+        if previous != takeIndex, let previous {
+            let clipIndex = activeIndex
+            registerUndo("Use Take \(takeIndex + 1) for Export") { model in
+                model.select(clipIndex)
+                model.selectTake(previous)
+            }
+        }
         s.clips[activeIndex].selectedTakeIndex = takeIndex
         s.clips[activeIndex].normalizeTakeSelection()
         session = s
@@ -1004,6 +1103,7 @@ final class StudioViewModel {
     func deleteTake(_ takeIndex: Int) {
         guard var s = session, s.clips[activeIndex].userTakes.indices.contains(takeIndex) else { return }
         if case .playingTake = transport { stopPlayback() }
+        let clipBefore = s.clips[activeIndex]
         let url = s.clips[activeIndex].userTakes.remove(at: takeIndex)
         if let sel = s.clips[activeIndex].selectedTakeIndex {
             if sel == takeIndex { s.clips[activeIndex].selectedTakeIndex = nil }
@@ -1017,17 +1117,58 @@ final class StudioViewModel {
         session = s
         persist()
         loadPitchIfNeeded()
-        TakeOriginals.remove(url)
-        #if os(macOS)
-        // Recoverable from the Trash.
-        if (try? FileManager.default.trashItem(at: url, resultingItemURL: nil)) == nil {
-            try? FileManager.default.removeItem(at: url)
+        // The take and, if it was edited, its kept recording go to the Trash
+        // together, so Edit ▸ Undo (or Put Back) brings both back.
+        var moved: [(from: URL, to: URL)] = []
+        for file in [url] + TakeOriginals.keptFiles(for: url) {
+            var trashed: NSURL?
+            if (try? FileManager.default.trashItem(at: file, resultingItemURL: &trashed)) != nil, let to = trashed as URL? {
+                moved.append((file, to))
+            } else {
+                try? FileManager.default.removeItem(at: file)
+            }
         }
-        #else
-        try? FileManager.default.removeItem(at: url)
-        #endif
         waveforms[url.path] = nil
         durations[url.path] = nil
+        if moved.first?.from == url {
+            let clipIndex = activeIndex
+            registerUndo("Delete Take \(takeIndex + 1)") { model in
+                model.restoreDeletedTake(clipBefore, files: moved, takeIndex: takeIndex, clipIndex: clipIndex)
+            }
+        }
+    }
+
+    /// Undo for `deleteTake`: files back from the Trash, the phrase as it was.
+    private func restoreDeletedTake(_ clip: PhraseClip, files: [(from: URL, to: URL)], takeIndex: Int, clipIndex: Int) {
+        guard var s = session, let ci = s.clips.firstIndex(where: { $0.id == clip.id }) else { return }
+        let fm = FileManager.default
+        for f in files {
+            try? fm.createDirectory(at: f.from.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try? fm.moveItem(at: f.to, to: f.from)
+        }
+        guard let take = files.first?.from, fm.fileExists(atPath: take.path) else {
+            alertMessage = "The take is no longer in the Trash, so it can't be brought back."
+            return
+        }
+        s.clips[ci] = clip
+        session = s
+        persist()
+        select(ci)
+        loadPitchIfNeeded()
+        registerUndo("Delete Take \(takeIndex + 1)") { model in
+            model.select(clipIndex)
+            model.deleteTake(takeIndex)
+        }
+    }
+
+    /// Registers an undo step on the main window (redo comes from the step
+    /// registering its own undo while it runs).
+    private func registerUndo(_ name: String, _ action: @escaping @MainActor (StudioViewModel) -> Void) {
+        guard let undoManager else { return }
+        undoManager.registerUndo(withTarget: self) { model in
+            MainActor.assumeIsolated { action(model) }
+        }
+        undoManager.setActionName(name)
     }
 
     // MARK: - Take editor
@@ -1093,6 +1234,11 @@ final class StudioViewModel {
     func setStyle(_ style: DeliveryStyle) {
         guard var s = session, s.clips.indices.contains(activeIndex),
               s.clips[activeIndex].deliveryStyle != style else { return }
+        let previous = s.clips[activeIndex].deliveryStyle, clipIndex = activeIndex
+        registerUndo("Delivery Style") { model in
+            model.select(clipIndex)
+            model.setStyle(previous)
+        }
         s.clips[activeIndex].deliveryStyle = style
         session = s
         persist()
@@ -1551,7 +1697,7 @@ final class StudioViewModel {
             guard let next else {
                 stopHandsFree()
                 handsFreeMessage = nil
-                alertMessage = "Hands-free finished: every phrase has a take. Use ⌥→ to find any to redo."
+                alertMessage = "Hands-free finished: every phrase has a take. Use Transport ▸ Next Phrase to Retry (⌥⌘→) to find any to do again."
                 return
             }
             moveForHandsFree(to: next)
@@ -2085,6 +2231,16 @@ final class StudioViewModel {
 
     // MARK: - Export
 
+    @ObservationIgnored private var exportTask: Task<Void, Never>?
+    @ObservationIgnored private var exportJobCancel: (@Sendable () -> Void)?
+
+    /// Stops the export in progress; nothing half-written is left behind.
+    func stopExport() {
+        exportJobCancel?()
+        exportTask?.cancel()
+        if myVoiceBatch != nil { stopMakingAllInMyVoice() }
+    }
+
     func exportMaster() {
         guard let s = session else { return }
         export(clips: s.clips, fileStem: "\(s.name)_master_\(Self.timestamp())", label: "Full master")
@@ -2111,8 +2267,8 @@ final class StudioViewModel {
         let folder = s.exportsDirectory
         let options = exportOptions
         let formats = markerFormats, resolve = resolveSettings
-        Task {
-            defer { isExporting = false }
+        exportTask = Task {
+            defer { isExporting = false; exportJobCancel = nil }
             var jobs = jobs
             if inMyVoice {
                 // Every phrase in your voice first (once), then each file from those.
@@ -2124,13 +2280,17 @@ final class StudioViewModel {
             for (n, job) in jobs.enumerated() where job.clips.contains(where: { $0.selectedTakeURL != nil }) {
                 do {
                     let run = AudioExportService().exportMaster(clips: job.clips, to: folder.appending(path: "\(job.stem).wav"), options: options)
+                    exportJobCancel = run.cancel
+                    if Task.isCancelled { run.cancel() }
                     for await p in run.progress { exportProgress = (Double(n) + p) / Double(jobs.count) }
                     let summary = try await run.value
                     let markers = (try? MarkerExportService.write(formats, for: summary, resolve: resolve)) ?? []
                     lastExport = ExportResult(summary: summary, markerFiles: markers, label: "\(written + 1) files · \(job.label)")
                     written += 1
                 } catch {
-                    alertMessage = "\(job.label): \(error.localizedDescription)"
+                    if !(error is CancellationError || Task.isCancelled) {
+                        alertMessage = "\(job.label): \(error.localizedDescription)"
+                    }
                     return
                 }
             }
@@ -2149,8 +2309,8 @@ final class StudioViewModel {
         exportProgress = 0
         let options = exportOptions
         let formats = markerFormats, resolve = resolveSettings
-        Task {
-            defer { isExporting = false }
+        exportTask = Task {
+            defer { isExporting = false; exportJobCancel = nil }
             var clips = clips
             if inMyVoice {
                 guard let mine = await myVoiceExportClips(clips) else { return }
@@ -2158,12 +2318,14 @@ final class StudioViewModel {
             }
             do {
                 let job = AudioExportService().exportMaster(clips: clips, to: url, options: options)
+                exportJobCancel = job.cancel
+                if Task.isCancelled { job.cancel() }
                 for await p in job.progress { exportProgress = p }
                 let summary = try await job.value
                 let markers = (try? MarkerExportService.write(formats, for: summary, resolve: resolve)) ?? []
                 lastExport = ExportResult(summary: summary, markerFiles: markers, label: label)
             } catch {
-                alertMessage = error.localizedDescription
+                if !(error is CancellationError || Task.isCancelled) { alertMessage = error.localizedDescription }
             }
         }
     }
@@ -2266,6 +2428,7 @@ extension StudioViewModel {
                 lastExport = nil
                 lastSongExport = nil
                 UserDefaults.standard.set(directory.path, forKey: Keys.lastProject)
+                noteRecentProject(directory.path)
                 generateScripts()
             } catch is CancellationError {
                 try? FileManager.default.removeItem(at: directory)

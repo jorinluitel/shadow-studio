@@ -13,10 +13,15 @@ struct ExportSheet: View {
 
     private var standard: some View {
         VStack(spacing: 0) {
+            Text("Export")
+                .font(.title3.weight(.semibold))
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 20)
+                .padding(.top, 18)
             Form {
                 #if os(macOS)
                 Section("Voice") {
-                    Picker("Voice", selection: $model.exportInMyVoice) {
+                    Picker("Use", selection: $model.exportInMyVoice) {
                         Text("My takes").tag(false)
                         Text("My Voice (cloned)").tag(true)
                     }
@@ -34,7 +39,7 @@ struct ExportSheet: View {
                     Picker("Format", selection: $model.exportOptions.fileFormat) {
                         ForEach(AudioExportService.FileFormat.allCases) { Text($0.label).tag($0) }
                     }
-                    Text("48 kHz mono. MP3 isn't offered because macOS has no built-in MP3 encoder; AAC plays everywhere MP3 does.")
+                    Text("48 kHz mono. For a small file that plays everywhere, choose AAC (.m4a).")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -74,6 +79,7 @@ struct ExportSheet: View {
                                 if on { model.markerFormats.insert(format) } else { model.markerFormats.remove(format) }
                             }
                         ))
+                        .toggleStyle(.checkbox)
                     }
                     if model.markerFormats.contains(.resolve) {
                         Picker("Resolve timeline frame rate", selection: $model.resolveSettings.frameRate) {
@@ -102,7 +108,7 @@ struct ExportSheet: View {
     }
 
     private var markerHelp: String {
-        var lines = ["Nothing is written unless ticked. You can also add them later for the last export from the Takes panel."]
+        var lines = ["Only the ticked files are written. You can also add them later for the last export from the Takes panel."]
         if model.markerFormats.contains(.afterEffects) {
             lines.append("After Effects: open the comp, select the audio layer, File ▸ Scripts ▸ Run Script File.")
         }
@@ -134,7 +140,7 @@ struct ExportSheet: View {
 
     private var buttons: some View {
         HStack(spacing: 10) {
-            Button("Close", role: .cancel) { model.isShowingExport = false }
+            Button("Cancel", role: .cancel) { model.isShowingExport = false }
                 .keyboardShortcut(.cancelAction)
             Spacer()
             if model.hasChapters {

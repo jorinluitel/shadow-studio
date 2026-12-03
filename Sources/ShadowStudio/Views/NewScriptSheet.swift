@@ -16,6 +16,7 @@ struct NewScriptSheet: View {
     @State private var suggestMessage: String?
     @State private var parsed = StyleProfileService.ParsedScript.empty
     @State private var parseTask: Task<Void, Never>?
+    @State private var confirmDiscard = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -23,8 +24,12 @@ struct NewScriptSheet: View {
                 .font(.title2.weight(.semibold))
 
             if !isEditing {
-                TextField("Title", text: $title, prompt: Text("e.g. The Midnight Train"))
-                    .textFieldStyle(.roundedBorder)
+                HStack(spacing: 10) {
+                    Text("Name")
+                    TextField("Name", text: $title, prompt: Text("e.g. The Midnight Train"))
+                        .textFieldStyle(.roundedBorder)
+                        .labelsHidden()
+                }
             }
 
             VStack(alignment: .leading, spacing: 6) {
@@ -60,6 +65,7 @@ struct NewScriptSheet: View {
                         }
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .toggleStyle(.checkbox)
                 .padding(4)
             } label: {
@@ -72,7 +78,7 @@ struct NewScriptSheet: View {
             HStack {
                 Spacer()
                 Button("Cancel", role: .cancel) {
-                    if isEditing { model.isShowingEditScript = false } else { model.isShowingNewScript = false }
+                    if hasUnsavedText { confirmDiscard = true } else { close() }
                 }
                 .keyboardShortcut(.cancelAction)
                 if isEditing {
@@ -90,6 +96,11 @@ struct NewScriptSheet: View {
         }
         .padding(22)
         .frame(width: 720)
+        .confirmationDialog(isEditing ? "Discard your changes to the script?" : "Discard this script?", isPresented: $confirmDiscard) {
+            Button(isEditing ? "Discard Changes" : "Discard Script", role: .destructive) { close() }
+        } message: {
+            Text(isEditing ? "The script stays as it was." : "The text you pasted will be lost.")
+        }
         .onAppear {
             if isEditing {
                 original = model.currentScriptText()
@@ -101,14 +112,26 @@ struct NewScriptSheet: View {
         .onChange(of: model.scriptWPM) { reparse() }
     }
 
+    private var hasUnsavedText: Bool {
+        isEditing ? text != original : !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    private func close() {
+        if isEditing { model.isShowingEditScript = false } else { model.isShowingNewScript = false }
+    }
+
+    private static func count(_ n: Int, _ noun: String) -> String { "\(n) \(noun)\(n == 1 ? "" : "s")" }
+
     private var summary: some View {
         VStack(alignment: .leading, spacing: 4) {
             if parsed.sentences.isEmpty {
                 Text("No sentences yet.").foregroundStyle(.secondary)
             } else {
-                let minutes = parsed.estimatedDuration(wpm: model.scriptWPM) / 60
-                let chapterText = parsed.hasHeadings ? "\(parsed.chapterTitles.count) chapters · " : ""
-                Text("\(chapterText)\(parsed.sentences.count) sentences · \(parsed.wordCount) words · about \(String(format: minutes < 10 ? "%.1f" : "%.0f", minutes)) min at \(Int(model.scriptWPM)) WPM")
+                let seconds = parsed.estimatedDuration(wpm: model.scriptWPM)
+                let length = seconds < 60 ? "\(max(1, Int(seconds.rounded()))) s"
+                    : String(format: seconds < 600 ? "%.1f min" : "%.0f min", seconds / 60)
+                let chapterText = parsed.hasHeadings ? Self.count(parsed.chapterTitles.count, "chapter") + " · " : ""
+                Text("\(chapterText)\(Self.count(parsed.sentences.count, "sentence")) · \(Self.count(parsed.wordCount, "word")) · about \(length) at \(Int(model.scriptWPM)) WPM")
                 let tagged = Dictionary(grouping: parsed.sentences.filter { $0.style != .normal }, by: \.style)
                 if !tagged.isEmpty {
                     Text(DeliveryStyle.allCases.compactMap { s in tagged[s].map { "\($0.count) \(s.tag)" } }.joined(separator: " · "))

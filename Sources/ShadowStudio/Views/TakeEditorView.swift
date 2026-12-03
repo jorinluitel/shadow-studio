@@ -9,6 +9,7 @@ struct TakeEditorView: View {
     /// A click without a drag: where Play starts.
     @State private var cursor: TimeInterval?
     @State private var confirmDiscard = false
+    @Environment(\.undoManager) private var undoManager
 
     private let laneTake: CGFloat = 150
     private let laneRef: CGFloat = 56
@@ -29,6 +30,8 @@ struct TakeEditorView: View {
         }
         .padding(20)
         .frame(width: 980)
+        .onAppear { editor.undoManager = undoManager }
+        .onChange(of: undoManager) { _, manager in editor.undoManager = manager }
         .onDisappear { editor.stop() }
         .confirmationDialog("Discard your edits to Take \(editor.takeNumber)?", isPresented: $confirmDiscard) {
             Button("Discard Edits", role: .destructive) { model.closeTakeEditor() }
@@ -86,6 +89,19 @@ struct TakeEditorView: View {
                     .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 6))
                     .contentShape(Rectangle())
                     .gesture(selectGesture(pps: pps))
+                    .focusable()
+                    .focusEffectDisabled()
+                    .onKeyPress(keys: [.leftArrow, .rightArrow]) { press in
+                        nudge(by: press.key == .leftArrow ? -0.05 : 0.05, extend: press.modifiers.contains(.shift))
+                        return .handled
+                    }
+                    .accessibilityElement()
+                    .accessibilityLabel("Your take")
+                    .accessibilityValue(selectionText)
+                    .accessibilityHint("Arrow keys move where Play starts; Shift-arrow selects.")
+                    .accessibilityAdjustableAction { direction in
+                        nudge(by: direction == .increment ? 0.1 : -0.1, extend: false)
+                    }
                     Ruler(seconds: span, pps: pps)
                         .frame(width: width, height: 16)
                 }
@@ -141,12 +157,30 @@ struct TakeEditorView: View {
                 Button { editor.zoom = max(1, editor.zoom / 1.5) } label: { Image(systemName: "minus.magnifyingglass") }
                     .keyboardShortcut("-")
                     .help("Zoom out (⌘−)")
+                    .accessibilityLabel("Zoom Out")
                 Slider(value: $editor.zoom, in: 1 ... 40)
                     .frame(width: 140)
                 Button { editor.zoom = min(40, editor.zoom * 1.5) } label: { Image(systemName: "plus.magnifyingglass") }
                     .keyboardShortcut("=")
                     .help("Zoom in (⌘+)")
+                    .accessibilityLabel("Zoom In")
             }
+        }
+    }
+
+    /// Keyboard selection: arrows move the play point, Shift-arrows grow or
+    /// shrink the selection from it.
+    private func nudge(by step: TimeInterval, extend: Bool) {
+        let d = editor.audio.duration
+        if extend {
+            let anchor = editor.selection?.lowerBound ?? cursor ?? 0
+            let end = min(max(0, (editor.selection?.upperBound ?? anchor) + step), d)
+            editor.selection = end > anchor ? anchor ... end : nil
+            if editor.selection == nil { cursor = anchor }
+        } else {
+            let from = editor.selection?.lowerBound ?? cursor ?? 0
+            editor.selection = nil
+            cursor = min(max(0, from + step), d)
         }
     }
 
@@ -155,25 +189,32 @@ struct TakeEditorView: View {
             return String(format: "Selected %.2f–%.2f s (%.2f s)", s.lowerBound, s.upperBound, s.upperBound - s.lowerBound)
         }
         if let cursor { return String(format: "Play from %.2f s · drag to select", cursor) }
-        return "Drag on your take to select · click to set where Play starts"
+        return "Drag to select (or ⇧ + arrow keys) · click to set where Play starts"
     }
 
     private var editRow: some View {
-        HStack(spacing: 10) {
-            Button("Trim to Selection") { editor.trimToSelection() }
-                .disabled(!editor.canTrim)
-                .help("Keep only the selection")
-            Button("Delete") { editor.deleteSelection() }
-                .keyboardShortcut(.delete, modifiers: [])
-                .disabled(!editor.canDelete)
-                .help("Cut the selection out (⌫)")
-            Button("Silence") { editor.silenceSelection() }
-                .disabled(!editor.canTrim)
-                .help("Make the selection quiet, keeping its length")
-            Button("Fade In") { editor.fade(in: true) }
-                .help("Across the selection, or the first half second")
-            Button("Fade Out") { editor.fade(in: false) }
-                .help("Across the selection, or the last half second")
+        HStack(spacing: 14) {
+            // Grouped by job, with a divider between groups: cutting, fades, level.
+            HStack(spacing: 8) {
+                Button("Trim to Selection") { editor.trimToSelection() }
+                    .disabled(!editor.canTrim)
+                    .help("Keep only the selection")
+                Button("Delete") { editor.deleteSelection() }
+                    .keyboardShortcut(.delete, modifiers: [])
+                    .disabled(!editor.canDelete)
+                    .help("Cut the selection out (⌫)")
+                Button("Silence") { editor.silenceSelection() }
+                    .disabled(!editor.canTrim)
+                    .help("Make the selection quiet, keeping its length")
+            }
+            Divider().frame(height: 18)
+            HStack(spacing: 8) {
+                Button("Fade In") { editor.fade(in: true) }
+                    .help("Across the selection, or the first half second")
+                Button("Fade Out") { editor.fade(in: false) }
+                    .help("Across the selection, or the last half second")
+            }
+            Divider().frame(height: 18)
             Menu("Volume") {
                 ForEach([6.0, 3.0, 1.0, -1.0, -3.0, -6.0], id: \.self) { dB in
                     Button(String(format: "%@%.0f dB", dB > 0 ? "+" : "−", abs(dB))) { editor.changeVolume(by: dB) }
@@ -197,12 +238,13 @@ struct TakeEditorView: View {
 
     private var footer: some View {
         HStack(spacing: 10) {
+            // ⌘Z / ⇧⌘Z come from Edit ▸ Undo and Redo, which name the edit.
             Button { editor.undo() } label: { Label(editor.undoName.map { "Undo \($0)" } ?? "Undo", systemImage: "arrow.uturn.backward") }
-                .keyboardShortcut("z")
                 .disabled(editor.undoName == nil)
+                .help("Edit ▸ Undo (⌘Z)")
             Button { editor.redo() } label: { Label(editor.redoName.map { "Redo \($0)" } ?? "Redo", systemImage: "arrow.uturn.forward") }
-                .keyboardShortcut("z", modifiers: [.command, .shift])
                 .disabled(editor.redoName == nil)
+                .help("Edit ▸ Redo (⇧⌘Z)")
             if editor.hasRecordingKept {
                 Button("Revert to Recording") { editor.revertToRecording() }
                     .help("Bring back the take as you recorded it (you can still undo)")
@@ -320,7 +362,7 @@ private struct Ruler: View {
                 context.fill(Path(CGRect(x: x, y: 0, width: 1, height: whole ? 6 : half ? 4 : 2)), with: .color(.secondary))
                 guard whole || (half && pps > 150) else { continue }
                 let label = whole ? "\(tenths / 10) s" : String(format: "%.1f", t)
-                context.draw(Text(label).font(.system(size: 9)).foregroundStyle(.secondary), at: CGPoint(x: x + 2, y: 11), anchor: .leading)
+                context.draw(Text(label).font(.caption2).foregroundStyle(.secondary), at: CGPoint(x: x + 2, y: 11), anchor: .leading)
             }
         }
     }

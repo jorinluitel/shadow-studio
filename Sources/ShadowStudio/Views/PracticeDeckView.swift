@@ -75,15 +75,16 @@ struct PracticeDeckView: View {
                 case .good:
                     Label("Good", systemImage: "checkmark.circle.fill").foregroundStyle(.green).font(.callout)
                 case .check:
-                    Label("Worth a listen", systemImage: "exclamationmark.circle.fill").foregroundStyle(.orange).font(.callout)
+                    Label("Worth a Listen", systemImage: "exclamationmark.circle.fill").foregroundStyle(.orange).font(.callout)
                 case .retake:
-                    Label("Redo", systemImage: "arrow.counterclockwise.circle.fill").foregroundStyle(.red).font(.callout)
+                    Label("Retry", systemImage: "arrow.counterclockwise.circle.fill").foregroundStyle(.red).font(.callout)
                 case .recorded:
                     Label("Recorded", systemImage: "checkmark.circle").foregroundStyle(.secondary).font(.callout)
                 case .notRecorded:
                     EmptyView()
                 }
             }
+            .help(PhraseStatus.help(clip.status))
         }
     }
 
@@ -140,8 +141,7 @@ struct PracticeDeckView: View {
                 }
                 .buttonStyle(.plain)
                 .focusable(false)
-                .keyboardShortcut(shortcut(KeyEquivalent(Character("\(style.shortcutNumber)"))))
-                .help("\(style.tag) · karaoke at \(Int((style.sweepMultiplier * 100).rounded()))% pace (\(style.shortcutNumber))")
+                .help("Delivery style: \(style.label). The karaoke moves at \(Int((style.sweepMultiplier * 100).rounded()))% pace. Key \(style.shortcutNumber)")
                 .accessibilityLabel(style.label)
                 .accessibilityAddTraits(selected ? .isSelected : [])
             }
@@ -279,6 +279,7 @@ struct PracticeDeckView: View {
                 .foregroundStyle(model.isRecording ? .red : .secondary)
                 .imageScale(.large)
                 .frame(width: 22)
+                .help(model.isRecording ? "Recording" : "Microphone level: the bar moves when the mic hears you")
             LevelMeterView(level: model.audio.inputLevel, peak: model.audio.inputPeak, active: model.isRecording)
                 .frame(height: 14)
             if model.isRecording {
@@ -315,55 +316,59 @@ struct PracticeDeckView: View {
 
     // MARK: Transport
 
+    /// Full size when there's room; narrower buttons in a small window, so
+    /// the window can stay small without the panes being cut off. The keys
+    /// themselves live on the Transport menu items.
     private var transport: some View {
-        HStack(spacing: 14) {
+        ViewThatFits(in: .horizontal) {
+            transportRow(compact: false)
+            transportRow(compact: true)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func transportRow(compact: Bool) -> some View {
+        HStack(spacing: compact ? 8 : 14) {
             TransportButton(
                 title: "Previous", key: "←", systemImage: "backward.end.fill",
-                action: model.previousPhrase
+                compact: compact, action: model.previousPhrase
             )
-            .keyboardShortcut(shortcut(.leftArrow))
             .disabled(!model.canGoPrevious)
 
             TransportButton(
                 title: referenceIsPlaying ? "Stop" : (model.useMyVoice ? "My Voice" : model.isScriptProject ? "Read Aloud" : model.isSongProject ? "Phrase" : "Reference"), key: "R",
                 systemImage: referenceIsPlaying ? "stop.fill" : (model.useMyVoice ? "person.wave.2.fill" : model.isScriptProject ? "speaker.wave.2.fill" : "play.fill"),
-                tint: .accentColor, action: model.toggleReference
+                tint: .accentColor, compact: compact, action: model.toggleReference
             )
-            .keyboardShortcut(shortcut("r"))
 
             TransportButton(
                 title: model.isRecording ? "Stop" : "Record", key: "Space",
                 systemImage: model.isRecording ? "stop.circle.fill" : "record.circle",
-                tint: .red, prominent: true, action: model.toggleRecording
+                tint: .red, prominent: true, compact: compact, action: model.toggleRecording
             )
-            .keyboardShortcut(shortcut(.space))
 
             TransportButton(
                 title: model.transport.isPlayingTake ? "Stop" : "My Take", key: "P",
                 systemImage: model.transport.isPlayingTake ? "stop.fill" : "play.circle",
-                tint: .orange, action: model.toggleSelectedTake
+                tint: .orange, compact: compact, action: model.toggleSelectedTake
             )
-            .keyboardShortcut(shortcut("p"))
             .disabled(model.activeClip?.userTakes.isEmpty ?? true)
 
             if !model.isSongProject {
                 TransportButton(
                     title: model.isFixing ? "Stop Fix" : fixTitle, key: "F",
                     systemImage: model.isFixing ? "xmark.circle" : "arrow.triangle.2.circlepath",
-                    tint: .purple, action: model.startFix
+                    tint: .purple, compact: compact, action: model.startFix
                 )
-                .keyboardShortcut(shortcut("f"))
                 .disabled(!(model.activeClip?.hasScript ?? false))
             }
 
             TransportButton(
                 title: "Next", key: "→", systemImage: "forward.end.fill",
-                action: model.nextPhrase
+                compact: compact, action: model.nextPhrase
             )
-            .keyboardShortcut(shortcut(.rightArrow))
             .disabled(!model.canGoNext)
         }
-        .frame(maxWidth: .infinity)
     }
 
     /// "Fix 3 words" / "Fix" (⌘-clicked words count first).
@@ -474,11 +479,6 @@ struct PracticeDeckView: View {
                   : "When you stop recording, move to the next phrase and play its reference.")
     }
 
-    /// Single-key shortcuts, off while the script editor is open.
-    private func shortcut(_ key: KeyEquivalent) -> KeyboardShortcut? {
-        model.isEditingScript ? nil : KeyboardShortcut(key, modifiers: [])
-    }
-
     private func timecode(_ t: TimeInterval) -> String {
         let total = max(0, t)
         let m = Int(total) / 60
@@ -494,6 +494,7 @@ private struct TransportButton: View {
     let systemImage: String
     var tint: Color = .primary
     var prominent = false
+    var compact = false
     let action: () -> Void
     @Environment(\.isEnabled) private var isEnabled
 
@@ -506,6 +507,7 @@ private struct TransportButton: View {
                     .frame(height: 34)
                 Text(title)
                     .font(.callout.weight(.medium))
+                    .minimumScaleFactor(0.8)
                 Text(key)
                     .font(.caption2.weight(.semibold))
                     .foregroundStyle(.secondary)
@@ -513,7 +515,8 @@ private struct TransportButton: View {
                     .padding(.vertical, 2)
                     .background(.quaternary, in: RoundedRectangle(cornerRadius: 4))
             }
-            .frame(width: prominent ? 108 : 92, height: 88)
+            .lineLimit(1)
+            .frame(width: compact ? (prominent ? 84 : 72) : (prominent ? 108 : 92), height: 88)
             .contentShape(RoundedRectangle(cornerRadius: 14))
         }
         .buttonStyle(.plain)
@@ -524,6 +527,8 @@ private struct TransportButton: View {
         // Space must not also "click" a focused button.
         .focusable(false)
         .help("\(title) (\(key))")
+        .accessibilityLabel(title)
+        .accessibilityHint("Shortcut: \(key)")
     }
 }
 

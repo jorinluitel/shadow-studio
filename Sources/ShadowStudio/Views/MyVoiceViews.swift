@@ -46,6 +46,8 @@ struct MyVoiceSwitch: View {
                 }
                 .menuStyle(.borderlessButton)
                 .fixedSize()
+                .help("More My Voice options: play or refresh your voice sample, make every phrase in your voice")
+                .accessibilityLabel("My Voice options")
             }
         }
     }
@@ -212,8 +214,9 @@ struct VoiceSampleRecorder: View {
         // Opened from the one-line My Voice bar too: don't inherit its line limit.
         .lineLimit(nil)
         .onChange(of: model.isRecordingVoiceSample) { _, recording in startedAt = recording ? Date() : nil }
-        .onAppear { model.voiceSampleMessage = nil }
+        .onAppear { model.voiceSampleMessage = nil; model.isShowingVoiceSample = true }
         .onDisappear {
+            model.isShowingVoiceSample = false
             model.cancelVoiceSampleRecording()
             model.discardPendingVoiceRecording()
         }

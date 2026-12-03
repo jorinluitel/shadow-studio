@@ -7,6 +7,7 @@ struct PhraseSidebar: View {
     @State private var onlyNeedsWork = false
     /// Chapters folded shut.
     @State private var collapsed: Set<Int> = []
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private func shown(_ clips: [PhraseClip]) -> [PhraseClip] {
         onlyNeedsWork ? clips.filter { $0.status.needsWork || $0.index == model.activeIndex } : clips
@@ -44,38 +45,38 @@ struct PhraseSidebar: View {
             .safeAreaInset(edge: .top) {
                 Picker("Show", selection: $onlyNeedsWork) {
                     Text("All").tag(false)
-                    Text("To redo (\(model.needsWorkCount))").tag(true)
+                    Text("To Retry (\(model.needsWorkCount))").tag(true)
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
                 .padding(.horizontal, 12)
                 .padding(.vertical, 6)
-                .help("To redo: phrases whose chosen take scored under 85%")
+                .help("To Retry: phrases whose chosen take scored under 85%")
             }
             .onChange(of: model.activeIndex) { _, index in
                 // Open the chapter the phrase is in, then bring it into view.
                 if let ch = model.clips.indices.contains(index) ? model.clips[index].chapterIndex : nil, collapsed.contains(ch) {
                     collapsed.remove(ch)
                 }
-                withAnimation(.easeInOut(duration: 0.2)) { proxy.scrollTo(index, anchor: .center) }
+                withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) { proxy.scrollTo(index, anchor: .center) }
             }
             .safeAreaInset(edge: .bottom) {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("\(model.completedCount) of \(model.clips.count) recorded" + (model.needsWorkCount > 0 ? " · \(model.needsWorkCount) to redo" : ""))
+                    Text("\(model.completedCount) of \(model.clips.count) recorded" + (model.needsWorkCount > 0 ? " · \(model.needsWorkCount) to retry" : ""))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .monospacedDigit()
                         .lineLimit(1)
                     HStack(spacing: 6) {
                         if model.completedCount < model.clips.count {
-                            Button("Next unrecorded  ⌘J", action: model.jumpToNextUnrecorded)
+                            Button("Next Unrecorded", action: model.jumpToNextUnrecorded)
                                 .controlSize(.small)
-                                .help("Go to the next phrase with no take yet")
+                                .help("Go to the next phrase with no take yet (⌘J)")
                         }
                         if model.needsWorkCount > 0 {
-                            Button("Next to redo  ⌥→", action: model.jumpToNextNeedingWork)
+                            Button("Next to Retry", action: model.jumpToNextNeedingWork)
                                 .controlSize(.small)
-                                .help("Go to the next phrase that scored under 85%")
+                                .help("Go to the next phrase that scored under 85% (⌥⌘→)")
                         }
                     }
                     ProgressView(value: Double(model.completedCount), total: Double(max(model.clips.count, 1)))
@@ -197,6 +198,7 @@ private struct PhraseRow: View {
             Image(systemName: symbol)
                 .foregroundStyle(tint)
                 .imageScale(.large)
+                .help(PhraseStatus.help(status))
         }
     }
 
@@ -233,10 +235,24 @@ private struct PhraseRow: View {
         switch status {
         case .good: "good"
         case .check: "worth a listen"
-        case .retake: "redo"
+        case .retake: "retry"
         case .recorded: "recorded, not scored"
         case .notRecorded: "not recorded"
         case nil: "checking"
+        }
+    }
+}
+
+extension PhraseStatus {
+    /// Hover text for the status icons.
+    static func help(_ status: PhraseStatus?) -> String {
+        switch status {
+        case .good: "Good: your take matched well"
+        case .check: "Worth a listen: parts of your take were off"
+        case .retake: "Retry: much of your take was missed or off, so record it again"
+        case .recorded: "Recorded, not scored yet"
+        case .notRecorded: "Not recorded yet"
+        case nil: "Checking your take…"
         }
     }
 }
@@ -261,7 +277,7 @@ private struct ChapterHeader: View {
                 Text("\(toRedo)")
                     .monospacedDigit()
                     .foregroundStyle(.orange)
-                    .help("\(toRedo) to redo")
+                    .help("\(toRedo) to retry")
             }
         }
         .accessibilityElement(children: .combine)

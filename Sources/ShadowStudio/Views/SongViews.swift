@@ -19,10 +19,63 @@ struct SongMelodyData {
     var userLabel: String
 }
 
+/// The ways to look at a song phrase's pitch. Word arrows and Shape are
+/// left out: they follow speech, not notes.
+enum SongPitchView: String, CaseIterable, Identifiable {
+    case pianoRoll, difference, needle, overlay
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .pianoRoll: "Piano roll"
+        case .difference: "Difference line"
+        case .needle: "Live needle"
+        case .overlay: "Overlay"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .pianoRoll: "pianokeys"
+        case .difference: PitchViewMode.difference.symbol
+        case .needle: PitchViewMode.needle.symbol
+        case .overlay: PitchViewMode.overlay.symbol
+        }
+    }
+
+    var explanation: String {
+        switch self {
+        case .pianoRoll: "The singer's notes as named bars, with your voice over them. A bar turns green when you're on the note, orange when close, red when off."
+        case .difference: "How far you are from the singer at each moment, each voice measured from its own middle, so another octave or key isn't counted as wrong."
+        case .needle: "A tuner: while you sing, the needle shows whether you're above or below the singer right now."
+        case .overlay: "Your pitch line and the singer's on one chart, each in semitones from its own middle."
+        }
+    }
+
+    /// The matching speech view, for the shared drawing code.
+    var pitchMode: PitchViewMode? {
+        switch self {
+        case .pianoRoll: nil
+        case .difference: .difference
+        case .needle: .needle
+        case .overlay: .overlay
+        }
+    }
+}
+
 /// The singer's notes as named bars on a piano-roll, your voice over them,
-/// and a tuner while you sing.
+/// and a tuner while you sing. Other views are a menu away.
 struct SongMelodyCard: View {
     let data: SongMelodyData
+    @AppStorage(PitchPrefs.songView) private var viewRaw = SongPitchView.pianoRoll.rawValue
+    @AppStorage(PitchPrefs.needleWhileRecording) private var needleWhileRecording = false
+
+    /// The chosen view, or the needle while you sing if Settings asks for it.
+    private var shown: SongPitchView {
+        if data.isLive && needleWhileRecording { return .needle }
+        return SongPitchView(rawValue: viewRaw) ?? .pianoRoll
+    }
 
     var body: some View {
         let segments = MusicNote.segments(data.reference, keyShift: data.keyShift)
@@ -38,7 +91,18 @@ struct SongMelodyCard: View {
                         .padding(.vertical, 2)
                         .background(.purple.opacity(0.15), in: Capsule())
                         .foregroundStyle(.purple)
+                        .help("The key you're practising in, against the original")
                 }
+                Picker("View", selection: $viewRaw) {
+                    ForEach(SongPitchView.allCases) { v in
+                        Label(v.label, systemImage: v.symbol).tag(v.rawValue)
+                    }
+                }
+                .pickerStyle(.menu)
+                .labelsHidden()
+                .fixedSize()
+                .font(.caption)
+                .help(shown.explanation)
                 Spacer()
                 summary
             }
@@ -46,6 +110,9 @@ struct SongMelodyCard: View {
                 Text("Working out the melody…")
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, minHeight: 150)
+            } else if let mode = shown.pitchMode {
+                PitchModeView(data: pitchData, mode: mode)
+                    .frame(minHeight: 150)
             } else {
                 PianoRoll(data: data, segments: segments)
                     .frame(height: 190)
@@ -95,7 +162,43 @@ struct SongMelodyCard: View {
         return parts.joined(separator: " · ")
     }
 
+    /// The phrase in the shape the shared pitch views take. Your voice is
+    /// already on the phrase's clock.
+    private var pitchData: PitchViewData {
+        PitchViewData(
+            reference: data.reference, referenceWords: [], referenceDuration: data.duration,
+            referenceLabel: "Singer", user: data.user, userWordTimings: nil,
+            userDuration: data.user.last.map { $0.time + 0.1 },
+            isLive: data.isLive, userLabel: data.userLabel,
+            cursor: data.cursor, cursorIsUserTime: data.cursorIsUser,
+            compareWords: false, emptyText: "Working out the melody…",
+            sameClock: true
+        )
+    }
+
+    @ViewBuilder
     private var legend: some View {
+        switch shown {
+        case .pianoRoll: pianoLegend
+        case .difference:
+            HStack(spacing: 12) {
+                LegendSwatch(color: .green.opacity(0.25), label: "Match band (±\(Int(PitchAnalysis.matchBand)) semitones)")
+                Spacer()
+            }
+            .font(.caption)
+        case .needle:
+            Text("Now against the singer at this moment").font(.caption).foregroundStyle(.secondary)
+        case .overlay:
+            HStack(spacing: 12) {
+                LegendSwatch(color: .blue.opacity(0.55), label: "Singer")
+                LegendSwatch(color: .emerald, label: data.userLabel, round: true)
+                Spacer()
+            }
+            .font(.caption)
+        }
+    }
+
+    private var pianoLegend: some View {
         HStack(spacing: 12) {
             LegendSwatch(color: .blue.opacity(0.35), label: "Singer's notes")
             LegendSwatch(color: .green.opacity(0.8), label: "On the note")
@@ -338,6 +441,8 @@ struct SongControls: View {
                     Image(systemName: "minus")
                 }
                 .disabled(info.keyShift <= SongInfo.keyShiftRange.lowerBound)
+                .help("Lower the key a semitone (⌥⌘↓)")
+                .accessibilityLabel("Lower key")
                 Text(info.keyShift == 0 ? "Original" : (info.keyShift > 0 ? "+\(info.keyShift)" : "\(info.keyShift)") + " st")
                     .monospacedDigit()
                     .frame(width: 64)
@@ -347,9 +452,12 @@ struct SongControls: View {
                     Image(systemName: "plus")
                 }
                 .disabled(info.keyShift >= SongInfo.keyShiftRange.upperBound)
+                .help("Raise the key a semitone (⌥⌘↑)")
+                .accessibilityLabel("Raise key")
                 if info.keyShift != 0 {
                     Button("Reset") { model.setKeyShift(0) }
                         .buttonStyle(.link)
+                        .help("Back to the song's original key")
                 }
             }
             if let range = range(clip, shift: info.keyShift) {

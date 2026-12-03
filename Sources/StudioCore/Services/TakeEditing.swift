@@ -344,6 +344,12 @@ public enum TakeOriginals {
 
     public static func hasOriginal(_ take: URL) -> Bool { FileManager.default.fileExists(atPath: url(for: take).path) }
 
+    /// The kept recording and its note, where they exist (so they can go to
+    /// the Trash with the take).
+    public static func keptFiles(for take: URL) -> [URL] {
+        [url(for: take), noteURL(for: take)].filter { FileManager.default.fileExists(atPath: $0.path) }
+    }
+
     /// Copies the take aside the first time it is edited (later saves keep the first copy).
     public static func keepOriginal(of take: URL, songStart: TimeInterval? = nil) throws {
         let dest = url(for: take)

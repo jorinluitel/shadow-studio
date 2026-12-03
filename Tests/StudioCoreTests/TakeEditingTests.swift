@@ -142,4 +142,18 @@ struct TakeEditingTests {
         #expect(abs(try EditableAudio.load(take).duration - 1) < 0.001)
         #expect(!TakeOriginals.hasOriginal(take))
     }
+
+    /// Deleting an edited take sends the kept recording (and its note) along.
+    @Test func listsTheKeptFilesForTheTrash() throws {
+        let dir = FileManager.default.temporaryDirectory.appending(path: "kept-\(UUID().uuidString)/takes", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir.deletingLastPathComponent()) }
+        let take = dir.appending(path: "phrase_0001_take01.wav")
+        try tone(1).write(to: take)
+        #expect(TakeOriginals.keptFiles(for: take).isEmpty)
+        try TakeOriginals.keepOriginal(of: take, songStart: 3)
+        let kept = TakeOriginals.keptFiles(for: take)
+        #expect(kept.map(\.lastPathComponent) == ["phrase_0001_take01.wav", "phrase_0001_take01.wav.json"])
+        #expect(kept.allSatisfy { $0.deletingLastPathComponent().lastPathComponent == "originals" })
+    }
 }

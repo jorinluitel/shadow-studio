@@ -31,6 +31,8 @@ final class TakeEditorModel: Identifiable {
     private(set) var playingFrom: TimeInterval?
 
     @ObservationIgnored private let engine: AudioEngineManager
+    /// The editor sheet's undo manager, so Edit ▸ Undo names each edit.
+    @ObservationIgnored weak var undoManager: UndoManager?
 
     init(takeURL: URL, takeNumber: Int, clip: PhraseClip, songStart: TimeInterval?, engine: AudioEngineManager) throws {
         self.takeURL = takeURL
@@ -71,6 +73,7 @@ final class TakeEditorModel: Identifiable {
     private func apply(_ name: String, _ next: EditableAudio, keepSelection: Bool = true) {
         stop()
         history.apply(name, next)
+        registerStep(undo: true, name: name)
         message = nil
         if !keepSelection { selection = nil }
         clampSelection()
@@ -172,8 +175,40 @@ final class TakeEditorModel: Identifiable {
 
     var undoName: String? { history.undoName }
     var redoName: String? { history.redoName }
-    func undo() { stop(); history.undo(); clampSelection() }
-    func redo() { stop(); history.redo(); clampSelection() }
+    /// Edit ▸ Undo / Redo (and the footer buttons) go through the undo
+    /// manager, which calls back into the version history.
+    func undo() {
+        if let undoManager, undoManager.canUndo { undoManager.undo() } else { undoStep() }
+    }
+
+    func redo() {
+        if let undoManager, undoManager.canRedo { undoManager.redo() } else { redoStep() }
+    }
+
+    private func undoStep() {
+        guard let name = history.undoName else { return }
+        stop(); history.undo(); clampSelection()
+        registerStep(undo: false, name: name)
+    }
+
+    private func redoStep() {
+        guard let name = history.redoName else { return }
+        stop(); history.redo(); clampSelection()
+        registerStep(undo: true, name: name)
+    }
+
+    /// Registers the opposite step (an undo after an edit or redo, a redo
+    /// while undoing: the manager files it by when it's registered).
+    private func registerStep(undo: Bool, name: String) {
+        guard let undoManager else { return }
+        undoManager.registerUndo(withTarget: self) { editor in
+            MainActor.assumeIsolated { if undo { editor.undoStep() } else { editor.redoStep() } }
+        }
+        undoManager.setActionName(name)
+    }
+
+    /// The sheet is closing: its steps go with it.
+    func forgetUndoSteps() { undoManager?.removeAllActions(withTarget: self) }
 
     func selectAll() { selection = 0 ... audio.duration }
 

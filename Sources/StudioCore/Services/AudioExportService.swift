@@ -199,6 +199,9 @@ public struct AudioExportService: Sendable {
         var out: AVAudioFile? = try StudioAudioFormat.createWAV(
             at: partial, sampleRate: options.sampleRate, channels: 1, bitDepth: options.bitDepth
         )
+        // Stopped or failed: don't leave a half-written file behind.
+        var finished = false
+        defer { if !finished { out = nil; try? FileManager.default.removeItem(at: partial) } }
         var limiter = PeakLimiter(ceilingDB: options.peakCeilingDB, sampleRate: options.sampleRate)
         var included = 0, missing = 0, wroteAny = false
         var frames: AVAudioFramePosition = 0
@@ -268,6 +271,7 @@ public struct AudioExportService: Sendable {
         } else {
             try FileManager.default.moveItem(at: partial, to: url)
         }
+        finished = true
         return Summary(
             url: url,
             duration: Double(frames) / options.sampleRate,

@@ -4,7 +4,6 @@ import SwiftUI
 /// Right pane: every take for the active phrase, plus the master export.
 struct TakesInspector: View {
     @Bindable var model: StudioViewModel
-    @State private var takeToDelete: Int?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -14,10 +13,12 @@ struct TakesInspector: View {
         }
         .confirmationDialog(
             "Delete this take?",
-            isPresented: Binding(get: { takeToDelete != nil }, set: { if !$0 { takeToDelete = nil } }),
-            presenting: takeToDelete
+            isPresented: Binding(get: { model.takeToDelete != nil }, set: { if !$0 { model.takeToDelete = nil } }),
+            presenting: model.takeToDelete
         ) { i in
             Button("Move Take \(i + 1) to Trash", role: .destructive) { model.deleteTake(i) }
+        } message: { _ in
+            Text("You can undo this with Edit ▸ Undo, or put it back from the Trash.")
         }
     }
 
@@ -49,7 +50,7 @@ struct TakesInspector: View {
                             onPlay: { model.playTake(i) },
                             onEdit: { model.editTake(i) },
                             onSelect: { model.selectTake(i) },
-                            onDelete: { takeToDelete = i }
+                            onDelete: { model.takeToDelete = i }
                         )
                     }
                 }
@@ -89,6 +90,11 @@ struct TakesInspector: View {
                 ProgressView(value: model.exportProgress) {
                     Text("Exporting…")
                 }
+                if !model.isSongProject {
+                    Button("Stop") { model.stopExport() }
+                        .controlSize(.small)
+                        .help("Stop the export; nothing half-written is kept")
+                }
             } else {
                 Button {
                     model.isShowingExport = true
@@ -98,8 +104,8 @@ struct TakesInspector: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)
-                .disabled(model.completedCount == 0)
-                .keyboardShortcut("e", modifiers: [.command])
+                .disabled(!model.canExport)
+                .help("Export the starred takes as one file (⌘E)")
             }
 
             if model.isSongProject, let r = model.lastSongExport {
@@ -154,7 +160,7 @@ struct TakesInspector: View {
             }
 
             #if os(macOS)
-            Button("Open Project Folder") { model.revealProjectFolder() }
+            Button("Show Project in Finder") { model.revealProjectFolder() }
                 .buttonStyle(.link)
                 .font(.caption)
             #endif
@@ -210,6 +216,7 @@ private struct TakeRow: View {
             }
             .buttonStyle(.plain)
             .help(isPlaying ? "Stop" : "Play take \(number)")
+            .accessibilityLabel(isPlaying ? "Stop Take \(number)" : "Play Take \(number)")
 
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 4) {
@@ -257,6 +264,8 @@ private struct TakeRow: View {
             }
             .buttonStyle(.plain)
             .help(isSelected ? "Used in the master export" : "Use this take in the master export")
+            .accessibilityLabel("Use Take \(number) for Export")
+            .accessibilityAddTraits(isSelected ? .isSelected : [])
 
             Button(action: onDelete) {
                 Image(systemName: "trash")
@@ -264,6 +273,7 @@ private struct TakeRow: View {
             }
             .buttonStyle(.plain)
             .help("Delete take \(number)")
+            .accessibilityLabel("Delete Take \(number)")
         }
         .padding(.vertical, 4)
         .contextMenu {

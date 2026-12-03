@@ -88,7 +88,7 @@ Click a picture to read about it in the guide.
   - Only those words are checked, for the words and for how the pitch moves. Fragments of up to 4 words are checked leniently ("close" passes).
   - It loops until they pass. Space pauses, Esc or F stops.
   - British spellings now match the recogniser's US spelling ("harbour" = "harbor"), in every take check.
-- **When the words pass** (a menu on the Fix bar, also Settings ▸ Fix loop):
+- **When the words pass** (a menu on the Fix bar, also Settings ▸ Practice):
   - **Practice only** (default): nothing is saved.
   - **Record the whole phrase:** one hands-free take of the whole line.
   - **Patch into my take:** the passing attempt is joined into the selected take at the pauses, with matched loudness and blended joins. Several cut positions are tried and each is listened back to, so no word is clipped and no scrap of the old take is left. The result is saved as a new take; the original is unchanged, so play it and star it if it sounds right.
@@ -158,6 +158,6 @@ With Xcode, open `Package.swift`, choose the **ShadowStudio** scheme and run. Th
 The linker embeds Info.plist in the binary, so the mic prompt appears when running from Xcode as well.
 
 ## Keys
-Space = record/stop · R = play reference (script projects: read the line aloud) · ⌥⌘M = My Voice on/off · P = play my take · F = fix wrong words (⌘-click words to choose) · ← / → = previous/next phrase · 1–5 = delivery style · ⌘J = next unrecorded · ⌥→ = next to redo · ⌘N = new script project · ⌥⌘N = new song project · ⌥⌘↑ / ⌥⌘↓ = song key · ⌘O = import · ⇧⌘O = open project · ⌘E = export… · ⇧⌘E = edit script · ⇧⌘H = hands-free (Space pause / continue, Esc stop) · ⌘, = settings · ⇧⌘K = generate karaoke script · double-click the script to correct it
+Space = record/stop · R = play reference (script projects: read the line aloud) · ⌥⌘M = My Voice on/off · P = play my take · F = fix wrong words (⌘-click words to choose) · ← / → = previous/next phrase · 1–5 = delivery style · ⌘J = next unrecorded · ⌥⌘→ = next to retry · ⌘N = new script project · ⌥⌘N = new song project · ⌥⌘↑ / ⌥⌘↓ = song key · ⌘O = open project (File ▸ Open Recent too) · ⇧⌘I = import (or drop an audio file) · ⌘E = export… · ⌘Z / ⇧⌘Z = undo / redo · ⇧⌘E = edit script · ⇧⌘H = hands-free (Space pause / continue, Esc stop) · ⌘, = settings · ⇧⌘K = generate karaoke script · double-click the script to correct it
 
 Projects are saved in `~/Documents/Shadow Studio/<name>/`, which holds `session.json` (scripts and take scores are saved there; pitch is recomputed on demand), `reference/` (audio projects), `script.md` (script projects), `stems/` (song projects), `takes/` (with `takes/originals/` for edited takes) and `exports/`.

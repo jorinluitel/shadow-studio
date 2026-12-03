@@ -9,6 +9,7 @@ struct TeleprompterCard: View {
     let clip: PhraseClip
     @State private var draft = ""
     @FocusState private var editorFocused: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -17,6 +18,9 @@ struct TeleprompterCard: View {
                 ContextLine(clip: previous, size: 15, opacity: 0.45, showStyle: false)
                     .onTapGesture { model.select(previous.index) }
                     .help("Previous line · click to go back")
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityHint("Goes to the previous line")
+                    .accessibilityAction { model.select(previous.index) }
             }
             if model.isEditingScript {
                 editor
@@ -35,6 +39,9 @@ struct TeleprompterCard: View {
                 ContextLine(clip: next, size: 16, opacity: 0.6, showStyle: true)
                     .onTapGesture { model.select(next.index) }
                     .help("Next line · click to jump")
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityHint("Goes to the next line")
+                    .accessibilityAction { model.select(next.index) }
             }
         }
         .padding(18)
@@ -104,9 +111,27 @@ struct TeleprompterCard: View {
                 )
                 .help(model.isFixing ? "" : tooltip(for: word, score: eval?.scores[i]) + " · ⌘-click to choose it for Fix")
                 .simultaneousGesture(TapGesture().modifiers(.command).onEnded { model.toggleFixWord(i) })
+                // Not only colour: VoiceOver hears the result, and the
+                // context menu chooses words for Fix without ⌘-click.
+                .accessibilityLabel(word.word)
+                .accessibilityValue(Self.spokenStatus(eval?.scores[i]) + (isMarked(i) ? ", chosen for Fix" : ""))
+                .contextMenu {
+                    if !model.isFixing {
+                        Button(isMarked(i) ? "Don't Fix This Word" : "Choose for Fix") { model.toggleFixWord(i) }
+                    }
+                }
             }
         }
-        .animation(.easeOut(duration: 0.12), value: t.map { Int($0 * 20) })
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: t.map { Int($0 * 20) })
+    }
+
+    private static func spokenStatus(_ score: WordScore?) -> String {
+        switch score?.status {
+        case .matched: "said clearly"
+        case .close: "close"
+        case .missed: "missed"
+        case nil: ""
+        }
     }
 
     private func style(for word: TimedWord, at t: TimeInterval?, score: WordScore?) -> WordChip.Style {

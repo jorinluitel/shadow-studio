@@ -62,14 +62,29 @@ struct PitchViewData {
     /// Word arrows compare with the reference (off in script projects).
     var compareWords: Bool
     var emptyText: String
+    /// Your pitch is already on the reference's clock (song projects), so
+    /// nothing needs lining up.
+    var sameClock = false
+}
+
+/// Keys for the pitch choices shared by the cards and Settings ▸ Practice.
+enum PitchPrefs {
+    static let speechView = "pitchViewMode"
+    static let songView = "songPitchViewMode"
+    static let needleWhileRecording = "pitchNeedleWhileRecording"
 }
 
 /// The pitch card with its view switcher.
 struct PitchCard: View {
     let data: PitchViewData
-    @AppStorage("pitchViewMode") private var modeRaw = PitchViewMode.melody.rawValue
+    @AppStorage(PitchPrefs.speechView) private var modeRaw = PitchViewMode.melody.rawValue
+    @AppStorage(PitchPrefs.needleWhileRecording) private var needleWhileRecording = false
 
-    private var mode: PitchViewMode { PitchViewMode(rawValue: modeRaw) ?? .melody }
+    /// The chosen view, or the needle while you record if Settings asks for it.
+    private var mode: PitchViewMode {
+        if data.isLive && needleWhileRecording { return .needle }
+        return PitchViewMode(rawValue: modeRaw) ?? .melody
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -124,10 +139,21 @@ struct PitchCard: View {
         }
     }
 
-    // MARK: Content
+    @ViewBuilder
+    private var content: some View {
+        PitchModeView(data: data, mode: mode)
+    }
+}
+
+/// One pitch view of `data`; shared by the speech and song cards.
+struct PitchModeView: View {
+    let data: PitchViewData
+    let mode: PitchViewMode
+
+    var body: some View { content }
 
     private var map: PitchAnalysis.TimeMap {
-        guard !data.reference.isEmpty, !data.user.isEmpty else { return .identity }
+        guard !data.sameClock, !data.reference.isEmpty, !data.user.isEmpty else { return .identity }
         if data.isLive { return PitchAnalysis.liveTimeMap(reference: data.reference, user: data.user) }
         // Word by word when the take's word timings are known.
         if let t = data.userWordTimings, let m = PitchAnalysis.wordTimeMap(referenceWords: data.referenceWords, userTimings: t) { return m }
