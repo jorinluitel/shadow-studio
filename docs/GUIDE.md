@@ -98,7 +98,7 @@ The quickest start: read a short passage once, and every project can use it.
 
 <img src="guide/my-voice-record.png" width="520" alt="The Record Your Voice window: the passage in a teleprompter box, Scroll speed, a level meter and timer">
 
-<img src="guide/my-voice-settings.png" width="520" alt="Settings ▸ My Voice: Your voice (Recorded · 12 s, Play, Record Again), Learn my voice from, and the voice converter">
+<img src="guide/my-voice-settings.png" width="520" alt="The My Voice tab in Settings: Your voice (Recorded · 12 s, Play, Record Again), Learn my voice from, and the voice converter">
 
 **Where your voice comes from**
 
@@ -226,7 +226,7 @@ After **Create Song Project**, the progress shows while the Mac separates the si
 
 The splitter is listed in **Settings ▸ Song Splitter**, with its size and **Remove…**:
 
-<img src="guide/song-splitter-settings.png" width="520" alt="Settings ▸ Song splitter: Ready, with its size and a Remove button">
+<img src="guide/song-splitter-settings.png" width="520" alt="The Song Splitter tab in Settings: Ready, with its size and a Remove button">
 
 ![A song project: the lyrics and the melody card, with the singer's notes turning green where the take hit them](guide/song.png)
 
@@ -389,18 +389,16 @@ The take editor shows the reference phrase above your take, on the same time sca
 
 ## Settings
 
-Open **Shadow Studio ▸ Settings (⌘,)**.
+Open **Shadow Studio ▸ Settings (⌘,)**. The tabs along the top split it into four pages.
 
-<img src="guide/settings.png" width="420" alt="Settings: Audio, Hands-free, Fix loop, My Voice and Read Aloud voice">
+<img src="guide/settings.png" width="420" alt="The Practice tab in Settings: Hands-free, Pitch view, Fix loop and Read Aloud voice">
 
-| Section | What it sets |
+| Tab | What it sets |
 |---|---|
 | **Audio** | microphone and speakers/headphones ("System default" follows macOS); songs: mute the guide singer while recording on the Mac's speakers |
-| **Hands-free** | skip phrases that already have a take; read script lines aloud first; how long a silence ends a take |
-| **Fix loop** | what happens when the words pass |
+| **Practice** | **Hands-free:** skip phrases that already have a take, read script lines aloud first, and how long a silence ends a take<br>**Pitch view:** the pitch view for speech and for songs, and whether to switch to the live needle while recording<br>**Fix loop:** what happens when the words pass<br>**Read Aloud voice:** the Mac voice used for script projects |
 | **My Voice** | record your voice; learn it from your recording or from each project's takes; set up or remove the voice converter |
-| **Song splitter** | set up or remove the splitter that separates a full song into singer and music |
-| **Read Aloud voice** | the Mac voice used for script projects |
+| **Song Splitter** | set up or remove the splitter that separates a full song into singer and music |
 
 ---
 
