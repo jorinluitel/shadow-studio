@@ -34,14 +34,14 @@ Click a picture to read about it in the guide.
 
 **Offline:** the speech model (about 145 MB) downloads once to `~/Library/Application Support/Shadow Studio/Models`. After that, script generation and take checks run with no network (verified with network access blocked). "Read Aloud" uses the Mac's own voices (`AVSpeechSynthesizer`); for the best sound, install a Premium or Enhanced English voice in System Settings ▸ Accessibility ▸ Spoken Content.
 
-## Script projects (Milestone 3)
+## Script projects
 - **New Script Project (⌘N):** paste text. `#` headings start chapters. `[normal] [fast] [slow] [whisper] [dramatic]` before a sentence (or alone on the line above) set how to read it; unknown tags are listed and left out. Sentences split at `. ! ?`; sentences over 28 words split at `, ; :`.
 - **Suggest Tags (optional):** adds tags into the text for you to check, from explicit cues only (`!`, `...`, "whispered", "shouted", "suddenly"…). Each rule can be switched off.
 - **Practice:** 3-line teleprompter (previous / current / next with its tag), karaoke sweep at your WPM (slider, default 145) × the style's pace (fast 1.25, slow 0.80, whisper 0.85, dramatic 0.95). R reads the line aloud. Keys 1–5 change the line's style.
 - **Coaching:** each take's pace (words per minute, silence trimmed) and loudness are compared with your own usual delivery (median of your clear takes, after 3). A `[slow]` line read too fast or a `[whisper]` line read too loud gets a note. Starting tolerances: ±10% pace, whisper at least 4 dB quieter.
 - **Export:** full master WAV, one chapter (`01_The_Midnight_Train.wav`), or all chapters + master. Each WAV gets `<name>_markers.jsx` (After Effects: File ▸ Scripts ▸ Run Script File with the comp open; select the audio layer to put markers on it) and `<name>_markers.csv`.
 
-## Milestone 4
+## Export, script editing, audio devices and Hands-free
 - **Export… (⌘E):** a window with every export setting.
   - **Format:** WAV 24-bit, WAV 16-bit or AAC (.m4a). MP3 isn't offered because macOS has no built-in MP3 encoder.
   - **Clean-up:** trim the silence around each take (on by default). Even out take loudness: each style is levelled on its own, so whispers stay quieter and dramatic lines bigger. Final loudness: off, −14, −16, −19 or −23 LUFS, with peaks kept under −1 dBFS.
@@ -67,7 +67,7 @@ Click a picture to read about it in the guide.
   - No speech for 8 s: the take is thrown away and hands-free pauses.
   - Optionally skips phrases that already have a take.
 
-## Milestone 5
+## Pitch views and Fix
 - **Pitch views:** a menu on the pitch card switches between six views, and the choice is remembered.
   - **Melody lane** (default): the reference's syllables are bars, high or low in its own voice. Your voice is a green dot. A bar turns green when you hit it and orange when you're off.
   - **Word arrows:** ↗ ↘ → under each word: the reference on top, you underneath (green when they match).
@@ -91,7 +91,7 @@ Click a picture to read about it in the guide.
   - **Patch into my take:** the passing attempt is joined into the selected take at the pauses, with matched loudness and blended joins. Several cut positions are tried and each is listened back to, so no word is clipped and no scrap of the old take is left. The result is saved as a new take; the original is unchanged, so play it and star it if it sounds right.
   - **Ask me each time.**
 
-## Milestone 6: song projects (singing)
+## Song projects (singing)
 - **New Song Project** (⌥⌘N, or the welcome screen): a vocal stem (the singer alone, required), a backing track (optional) and pasted lyrics (optional). The stems are copied into `stems/`.
   - Phrases are cut from the vocal at its breaths.
   - Lyrics are spread over the phrases at once; after the Mac has listened to each phrase they're matched again using the words it caught (labels like `[Chorus]` are skipped; phrases you've already sung keep their words). Double-click a phrase's lyrics to fix them.
@@ -105,7 +105,7 @@ Click a picture to read about it in the guide.
 - **Export Song:** your vocal alone on the song's timeline, and your vocal over the backing (transposed to your key), both 48 kHz 24-bit WAV, full song length.
 - Hands-free and Fix stay speech features for now.
 
-## Milestone 7: reference in my voice
+## My Voice (the reference in your own voice)
 - **Original | My voice** on the Reference / Singer card. "My voice" plays the reference phrase re-voiced in your voice: same words, timing, rise and fall (speech) or melody and key (songs). Hearing the delivery without the difference in voice makes it easier to copy.
 - **Your voice** comes from your best takes in the project: the best-scoring take of each phrase, silence trimmed, joined into a 12 s sample (`myvoice/my-voice-sample.wav`). It needs about 8 s of takes. The ⋯ menu's **Refresh My Voice From My Best Takes** rebuilds it as your takes improve; phrases made from an older sample are removed.
 - **When:** pressing R converts the phrase ("Making it in your voice…"), plays it, and makes the next two phrases quietly in the background. Converted phrases are saved in `myvoice/` (named for the sample and key) and play instantly after that. Song phrases follow your key change.
