@@ -1,6 +1,6 @@
 # Shadow Studio
 
-SwiftUI app for macOS 15+ (iOS 18 ready). It slices a long reference recording into short phrases, lets you record each phrase line by line, and exports a stitched master WAV. Milestone 2 adds a karaoke script (word timings), a reference-vs-you pitch view and a per-word pronunciation check. Milestone 3 adds script projects: paste a script, narrate it sentence by sentence with style tags, and export chapter WAVs plus After Effects markers. Speech recognition is WhisperKit (`openai_whisper-base.en`, Core ML); everything else uses Apple frameworks only.
+SwiftUI app for macOS 15+ (iOS 18 ready) for vocal shadowing. It slices a long reference recording into short phrases, lets you record each phrase line by line, and exports a stitched master WAV. Each phrase has a karaoke script (word timings), a reference-vs-you pitch view and a per-word pronunciation check. Script projects let you paste a script, narrate it sentence by sentence with style tags, and export chapter WAVs with markers. Song projects add singing practice over a backing track, and My Voice plays any reference in your own voice. Speech recognition is WhisperKit (`openai_whisper-base.en`, Core ML); the voice converter is Seed-VC (optional, run separately); everything else uses Apple frameworks only.
 
 **New here? Read the [Shadow Studio guide](docs/GUIDE.md)**: every feature, where to find it, and all the keyboard shortcuts.
 
@@ -77,7 +77,7 @@ Click a picture to read about it in the guide.
   - **Overlay:** the original chart.
 - **How voices are compared:**
   - Always within each speaker's own range (semitones from their own middle), so a deep voice shadowing a high one isn't wrong.
-  - Your take is lined up with the reference word by word, using where each word was heard. Takes checked before Milestone 5 get those timings filled in when shown.
+  - Your take is lined up with the reference word by word, using where each word was heard. Takes checked by older versions of the app, before word timings were saved, get them filled in when shown.
   - The pitch tracker's octave slips are folded back.
   - Script projects compare with the Mac voice reading the line (worked out silently). There, word arrows show your own intonation only.
 - **Fix (F):** loops the missed and close words of the selected take, or the words you ⌘-click.
