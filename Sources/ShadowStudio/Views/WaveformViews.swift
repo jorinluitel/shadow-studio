@@ -9,12 +9,18 @@ struct WaveformCard: View {
     /// 0…1 while this file is playing, nil otherwise.
     let progress: Double?
     let emptyText: String
+    /// Controls shown at the right of the title row.
+    var accessory: AnyView? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Label(title, systemImage: systemImage)
-                .font(.callout.weight(.medium))
-                .foregroundStyle(tint)
+            HStack(spacing: 10) {
+                Label(title, systemImage: systemImage)
+                    .font(.callout.weight(.medium))
+                    .foregroundStyle(tint)
+                Spacer(minLength: 8)
+                if let accessory { accessory }
+            }
             ZStack {
                 if let peaks, !peaks.isEmpty {
                     WaveformView(peaks: peaks, tint: tint, progress: progress)

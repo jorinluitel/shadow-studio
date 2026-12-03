@@ -34,6 +34,8 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/ShadowStudio"
 cp "$ROOT/Support/Info.plist" "$APP/Contents/Info.plist"
 cp "$ROOT/Support/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
+mkdir -p "$APP/Contents/Resources/myvoice"
+cp "$ROOT/scripts/myvoice/setup.sh" "$ROOT/scripts/myvoice/server.py" "$APP/Contents/Resources/myvoice/"
 printf 'APPL????' > "$APP/Contents/PkgInfo"
 
 codesign --force --sign "$SIGN_ID" --options runtime \

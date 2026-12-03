@@ -1,4 +1,4 @@
-# Shadow Studio — Milestones 1–6
+# Shadow Studio — Milestones 1–7
 
 SwiftUI app for macOS 15+ (iOS 18 ready). It slices a long reference recording into short phrases, lets you record each phrase line by line, and exports a stitched master WAV. Milestone 2 adds a karaoke script (word timings), a reference-vs-you pitch view and a per-word pronunciation check. Milestone 3 adds script projects: paste a script, narrate it sentence by sentence with style tags, and export chapter WAVs plus After Effects markers. Speech recognition is WhisperKit (`openai_whisper-base.en`, Core ML); everything else uses Apple frameworks only.
 
@@ -77,12 +77,23 @@ SwiftUI app for macOS 15+ (iOS 18 ready). It slices a long reference recording i
 - **Export Song:** your vocal alone on the song's timeline, and your vocal over the backing (transposed to your key), both 48 kHz 24-bit WAV, full song length.
 - Hands-free and Fix stay speech features for now.
 
+## Milestone 7: reference in my voice
+- **Original | My voice** on the Reference / Singer card. "My voice" plays the reference phrase re-voiced in your voice: same words, timing, rise and fall (speech) or melody and key (songs). Hearing the delivery without the difference in voice makes it easier to copy.
+- **Your voice** comes from your best takes in the project: the best-scoring take of each phrase, silence trimmed, joined into a 12 s sample (`myvoice/my-voice-sample.wav`). It needs about 8 s of takes. The ⋯ menu's **Refresh My Voice From My Best Takes** rebuilds it as your takes improve; phrases made from an older sample are removed.
+- **When:** pressing R converts the phrase ("Making it in your voice…"), plays it, and makes the next two phrases quietly in the background. Converted phrases are saved in `myvoice/` (named for the sample and key) and play instantly after that. Song phrases follow your key change.
+- **Speed:** on a base M1 about 4–5 s of converting per second of phrase (a 7 s phrase ≈ 30 s), plus about 15 s to load the model the first time each session. Faster on Pro / Max / newer chips.
+- **Checked:** converted speech keeps every word (the app's speech check heard 100%) and the intonation (pitch contour correlation 0.98–0.99); converted singing keeps the key and 87% of the melody within half a semitone. Scoring is unchanged: takes are still scored against the original.
+- **Setup:** Settings ▸ My Voice ▸ **Set Up** downloads the converter once (about 3.6 GB on disk) into `~/Library/Application Support/Shadow Studio/MyVoice`, with progress; **Remove…** deletes it. Runs offline afterwards.
+- **The converter** is [Seed-VC](https://github.com/Plachtaa/seed-vc) (GPL-3.0), pinned to commit `51383ef`, run as a separate program (`scripts/myvoice/server.py`, GPL-3.0 because it uses Seed-VC; the rest of Shadow Studio is separate). It stays loaded while the app runs and takes one JSON request per phrase. `scripts/myvoice/setup.sh` installs it (uv, Python 3.10, PyTorch 2.5.1, the f0-conditioned 44.1 kHz model). On Apple GPUs the BigVGAN vocoder is run in 120-frame pieces (its upsampling fails past 65,536 samples on MPS).
+- Script projects keep the Mac voice (they have no reference recording). Hands-free and Fix still use the original reference.
+
 ## Layout
 - `Sources/StudioCore/Models`: `ProjectSession` (audio / script kind, chapters), `PhraseClip`, `SlicerSettings`, `SongInfo` (stems, lyrics, key, levels, `SingingEvaluation`), `Analysis` (`TimedWord`, `PitchPoint`, `WordMatchStatus`, `TakeEvaluation`, `DeliveryStyle`)
-- `Sources/StudioCore/Services`: `AudioSlicerService`, `AudioEngineManager`, `AudioExportService`, `AudioSupport` (progress jobs, format helpers, waveform peaks), `SyntheticSpeech` (test audio), `PitchTrackerService` (YIN on vDSP, 75–500 Hz for speech, 65–1,050 Hz for singing, 30 ms / 10 ms), `TranscriptionService` (WhisperKit), `PronunciationEvaluator` (word alignment, matched/close/missed), `StyleProfileService` (script parsing, sentence splitting, tags, auto-suggest), `DeliveryCoach` (pace / loudness notes), `MarkerExportService` (.jsx / .edl / .srt / .csv), `LineSpeaker` (offline voice rendered to audio), `LoudnessMeter` (BS.1770 / R128), `ScriptRevision` (script edits keep takes), `SpeechEndDetector` (hands-free), `AudioDeviceService` + `CaptureRecorder` (macOS device choice), `PitchAnalysis` (melody notes, word directions, shape, difference, time alignment), `FixLoop` (stretches, lenient checks, word timings), `TakePatcher` (splicing an attempt into a take), `SingingScorer` (+ `MusicNote`: note names, cents, held notes), `LyricsAligner`, `SongMixer` (song export, offline transposing), `SongProjectBuilder`
+- `Sources/StudioCore/Services`: `AudioSlicerService`, `AudioEngineManager`, `AudioExportService`, `AudioSupport` (progress jobs, format helpers, waveform peaks), `SyntheticSpeech` (test audio), `PitchTrackerService` (YIN on vDSP, 75–500 Hz for speech, 65–1,050 Hz for singing, 30 ms / 10 ms), `TranscriptionService` (WhisperKit), `PronunciationEvaluator` (word alignment, matched/close/missed), `StyleProfileService` (script parsing, sentence splitting, tags, auto-suggest), `DeliveryCoach` (pace / loudness notes), `MarkerExportService` (.jsx / .edl / .srt / .csv), `LineSpeaker` (offline voice rendered to audio), `LoudnessMeter` (BS.1770 / R128), `ScriptRevision` (script edits keep takes), `SpeechEndDetector` (hands-free), `AudioDeviceService` + `CaptureRecorder` (macOS device choice), `PitchAnalysis` (melody notes, word directions, shape, difference, time alignment), `FixLoop` (stretches, lenient checks, word timings), `TakePatcher` (splicing an attempt into a take), `SingingScorer` (+ `MusicNote`: note names, cents, held notes), `LyricsAligner`, `SongMixer` (song export, offline transposing), `SongProjectBuilder`, `MyVoice` (voice sample from your takes, converted-phrase store), `MyVoiceHelper` + `MyVoiceInstaller` (macOS: runs and installs the converter)
 - `Sources/ShadowStudio/ViewModels`: `StudioViewModel`
-- `Sources/ShadowStudio/Views`: `ContentView`, `PhraseSidebar`, `PracticeDeckView`, `TakesInspector`, `WaveformViews`, `TeleprompterView`, `PitchContourView`, `NewScriptSheet` (new / edit), `NewSongSheet`, `SongViews` (melody card, tuner, key and levels), `ExportSheet`, `SettingsView`
+- `Sources/ShadowStudio/Views`: `ContentView`, `PhraseSidebar`, `PracticeDeckView`, `TakesInspector`, `WaveformViews`, `TeleprompterView`, `PitchContourView`, `NewScriptSheet` (new / edit), `NewSongSheet`, `SongViews` (melody card, tuner, key and levels), `MyVoiceViews` (Original / My voice switch, Settings section), `ExportSheet`, `SettingsView`
 - `Sources/SlicerCheck`: command-line slicer check
+- `scripts/myvoice`: `setup.sh` and `server.py` for the voice converter (bundled into the app by `build-app.sh`)
 - `Tests/StudioCoreTests`: Swift Testing suite
 - `Support/AppIcon.icns`: the app icon, made from `Support/Icon/shadow-studio.jpeg` by `scripts/make-icon.py` (re-run it after changing the image)
 - `Support/Info.plist` (`NSMicrophoneUsageDescription`), `Support/ShadowStudio.entitlements` (`com.apple.security.device.audio-input`)
@@ -90,7 +101,7 @@ SwiftUI app for macOS 15+ (iOS 18 ready). It slices a long reference recording i
 ## Build and run
 ```bash
 scripts/build-app.sh && open build/ShadowStudio.app   # signed .app with Hardened Runtime + mic entitlement
-scripts/test.sh                                       # 122 tests
+scripts/test.sh                                       # 129 tests
 swift run SlicerCheck                                 # end-to-end slicer check
 swift run SlicerCheck --transcribe <projectDir> 5     # script + pitch for 5 phrases (read-only)
 swift run SlicerCheck --evaluate take.wav "script"    # score one recording against a script

@@ -44,6 +44,7 @@ struct SettingsView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
+            MyVoiceSettingsSection(model: model)
             Section("Read Aloud voice") {
                 LabeledContent("Voice", value: model.speaker.voiceDescription)
                 if model.speaker.onlyBasicVoices {

@@ -245,13 +245,15 @@ struct PracticeDeckView: View {
     private func waveforms(_ clip: PhraseClip) -> some View {
         VStack(spacing: 12) {
             if !model.isScriptProject {
+            let mine = model.useMyVoice ? model.myVoiceURL(for: clip) : nil
             WaveformCard(
-                title: model.isSongProject ? "Singer" : "Reference",
-                systemImage: "speaker.wave.2.fill",
-                peaks: model.waveform(for: clip.referenceClipURL),
+                title: (model.isSongProject ? "Singer" : "Reference") + (model.useMyVoice ? " · in my voice" : ""),
+                systemImage: model.useMyVoice ? "person.wave.2" : "speaker.wave.2.fill",
+                peaks: model.waveform(for: mine ?? clip.referenceClipURL),
                 tint: .accentColor,
                 progress: model.transport == .playingReference ? model.audio.playbackProgress : nil,
-                emptyText: "Loading…"
+                emptyText: "Loading…",
+                accessory: AnyView(MyVoiceSwitch(model: model, clip: clip))
             )
             }
             let takeIndex = clip.selectedTakeIndex

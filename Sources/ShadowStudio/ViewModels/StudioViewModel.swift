@@ -35,7 +35,11 @@ final class StudioViewModel {
 
     // MARK: State
 
-    private(set) var session: ProjectSession?
+    private(set) var session: ProjectSession? {
+        didSet {
+            if oldValue?.outputDirectoryURL != session?.outputDirectoryURL { myVoiceProjectChanged() }
+        }
+    }
     private(set) var activeIndex = 0 {
         didSet { if activeIndex != oldValue { activeClipChanged() } }
     }
@@ -261,6 +265,33 @@ final class StudioViewModel {
 
     private(set) var voiceReferences: [UUID: VoiceReference] = [:]
 
+    // MARK: Reference in my voice (Milestone 7)
+
+    /// R plays the reference re-voiced in your voice (songs and recordings).
+    var useMyVoice = false {
+        didSet { UserDefaults.standard.set(useMyVoice, forKey: Keys.useMyVoice) }
+    }
+    /// The converter is installed (Settings ▸ My Voice).
+    private(set) var myVoiceInstalled = MyVoiceHelper.isInstalled
+    /// Setting up the converter: step, total, what it's doing.
+    private(set) var myVoiceSetupStep: (step: Int, total: Int, text: String)?
+    private(set) var myVoiceSetupError: String?
+    /// Bytes the converter takes on disk (filled in by Settings).
+    private(set) var myVoiceDiskSize: Int64?
+    /// Your voice sample for the open project.
+    private(set) var myVoiceSample: MyVoice.Sample?
+    /// Seconds of your takes available when there's too little for a sample.
+    private(set) var myVoiceShortBy: TimeInterval?
+    /// Phrases being converted now.
+    private(set) var myVoiceConverting: Set<Int> = []
+    private(set) var myVoiceError: String?
+    /// Seconds the last conversion took, and the phrase's length.
+    private(set) var myVoiceLastTiming: (seconds: Double, length: Double)?
+    private(set) var isBuildingMyVoiceSample = false
+    private var myVoiceJobs: [String: Task<URL?, Never>] = [:]
+    /// The phrase R was pressed on while it was still being converted.
+    private var myVoicePlayWhenReady: Int?
+
     // MARK: Song projects (Milestone 6)
 
     /// The "New Song Project" sheet is open.
@@ -294,6 +325,7 @@ final class StudioViewModel {
         static let handsFreeSilence = "handsFreeSilence"
         static let handsFreeReadAloud = "handsFreeReadAloud"
         static let handsFreeSkipRecorded = "handsFreeSkipRecorded"
+        static let useMyVoice = "useMyVoice"
     }
 
     /// Exports trim the silence around each take unless you switch it off.
@@ -314,6 +346,7 @@ final class StudioViewModel {
 
     init() {
         speechModel = TranscriptionService.shared.isModelDownloaded ? .loading : .notDownloaded
+        useMyVoice = UserDefaults.standard.bool(forKey: Keys.useMyVoice)
         if UserDefaults.standard.object(forKey: Keys.autoAdvance) != nil {
             autoAdvance = UserDefaults.standard.bool(forKey: Keys.autoAdvance)
         }
@@ -749,6 +782,7 @@ final class StudioViewModel {
 
     func playReference() {
         if isScriptProject { speakCurrentLine(); return }
+        if useMyVoice { playMyVoiceReference(); return }
         if isSongProject { playSongPhrase(); return }
         guard let url = activeClip?.referenceClipURL else { return }
         do {
@@ -2298,4 +2332,193 @@ extension StudioViewModel {
         NSWorkspace.shared.activateFileViewerSelecting([r.mixURL, r.vocalURL].compactMap { $0 })
     }
     #endif
+}
+
+// MARK: - Reference in my voice (Milestone 7)
+
+extension StudioViewModel {
+    /// "My voice" applies to recordings and songs (scripts have no reference recording).
+    var myVoiceApplies: Bool { session != nil && !isScriptProject }
+
+    /// The key the converted phrase is made in (songs follow your key change).
+    private var myVoiceSemitones: Int { isSongProject ? (song?.keyShift ?? 0) : 0 }
+
+    /// The converted phrase, if it's been made for the current sample and key.
+    func myVoiceURL(for clip: PhraseClip) -> URL? {
+        guard let s = session, let sample = myVoiceSample else { return nil }
+        let url = MyVoice.Store(project: s).convertedURL(phrase: clip.index, sample: sample, semitones: myVoiceSemitones)
+        return FileManager.default.fileExists(atPath: url.path) ? url : nil
+    }
+
+    func myVoiceProjectChanged() {
+        myVoiceJobs.values.forEach { $0.cancel() }
+        myVoiceJobs = [:]
+        myVoiceConverting = []
+        myVoicePlayWhenReady = nil
+        myVoiceError = nil
+        myVoiceShortBy = nil
+        myVoiceSample = session.flatMap { MyVoice.Store(project: $0).loadSample() }
+    }
+
+    /// Makes (or remakes, with `force`) your voice sample from your best takes.
+    /// Returns false when there isn't enough of your voice yet.
+    @discardableResult
+    func buildMyVoiceSample(force: Bool = false) async -> Bool {
+        guard let s = session else { return false }
+        if myVoiceSample != nil, !force { return true }
+        let store = MyVoice.Store(project: s)
+        let candidates = MyVoice.candidates(from: s.clips)
+        isBuildingMyVoiceSample = true
+        defer { isBuildingMyVoiceSample = false }
+        let sampleURL = store.sampleURL
+        let built: MyVoice.Sample?
+        do {
+            built = try await Task.detached { try MyVoice.buildSample(from: candidates, to: sampleURL) }.value
+        } catch {
+            myVoiceError = "Couldn't make your voice sample: \(error.localizedDescription)"
+            return false
+        }
+        guard session?.outputDirectoryURL == s.outputDirectoryURL else { return false }
+        guard let sample = built else {
+            let have = candidates.reduce(0.0) { $0 + (duration(of: $1.url) ?? 0) }
+            myVoiceShortBy = max(0.5, MyVoice.minimumSeconds - have)
+            return false
+        }
+        myVoiceShortBy = nil
+        if sample.id != myVoiceSample?.id {
+            try? store.save(sample)
+            store.removeConverted(except: sample)
+            myVoiceJobs.values.forEach { $0.cancel() }
+            myVoiceJobs = [:]
+        }
+        myVoiceSample = sample
+        return true
+    }
+
+    /// R with "My voice" on: play the converted phrase, converting it first if needed.
+    func playMyVoiceReference() {
+        guard let clip = activeClip else { return }
+        if myVoicePlayWhenReady == clip.index { myVoicePlayWhenReady = nil; return }
+        guard myVoiceInstalled else {
+            alertMessage = "“My voice” needs the voice converter. Set it up in Settings ▸ My Voice (a one-time download of about 4 GB)."
+            return
+        }
+        myVoiceError = nil
+        if let url = myVoiceURL(for: clip) { playConverted(url, clip: clip); return }
+        myVoicePlayWhenReady = clip.index
+        Task {
+            guard await buildMyVoiceSample() else { myVoicePlayWhenReady = nil; return }
+            if let url = await convertForMyVoice(clip), myVoicePlayWhenReady == clip.index, activeClip?.index == clip.index {
+                myVoicePlayWhenReady = nil
+                if transport == .idle { playConverted(url, clip: clip) }
+            } else if myVoicePlayWhenReady == clip.index {
+                myVoicePlayWhenReady = nil
+            }
+            prefetchMyVoice(after: clip.index)
+        }
+    }
+
+    /// Makes the next two phrases ready while you work on this one
+    /// (the helper does one at a time, in order).
+    private func prefetchMyVoice(after index: Int) {
+        let next = clips.filter { $0.index == index + 1 || $0.index == index + 2 }.filter { myVoiceURL(for: $0) == nil }
+        for clip in next.sorted(by: { $0.index < $1.index }) {
+            Task { _ = await convertForMyVoice(clip) }
+        }
+    }
+
+    /// Converts one phrase (once; concurrent asks share the job).
+    func convertForMyVoice(_ clip: PhraseClip) async -> URL? {
+        guard let s = session, let sample = myVoiceSample, let source = clip.referenceClipURL else { return nil }
+        let store = MyVoice.Store(project: s)
+        let semitones = myVoiceSemitones
+        let out = store.convertedURL(phrase: clip.index, sample: sample, semitones: semitones)
+        if FileManager.default.fileExists(atPath: out.path) { return out }
+        if let job = myVoiceJobs[out.path] { return await job.value }
+        let mode: MyVoice.Mode = isSongProject ? .singing : .speech
+        let server = Self.myVoiceResource("server.py")
+        let length = clip.duration
+        let job = Task<URL?, Never> { [weak self] in
+            await MainActor.run { _ = self?.myVoiceConverting.insert(clip.index) }
+            defer { Task { @MainActor in self?.myVoiceConverting.remove(clip.index) } }
+            do {
+                let seconds = try await MyVoiceHelper.shared.convert(
+                    source: source, voice: store.sampleURL, out: out, mode: mode, semitones: semitones, steps: mode.steps, server: server
+                )
+                await MainActor.run { self?.myVoiceLastTiming = (seconds, length) }
+                return out
+            } catch {
+                await MainActor.run { self?.myVoiceError = error.localizedDescription }
+                return nil
+            }
+        }
+        myVoiceJobs[out.path] = job
+        let url = await job.value
+        myVoiceJobs[out.path] = nil
+        return url
+    }
+
+    private func playConverted(_ url: URL, clip: PhraseClip) {
+        do {
+            if isSongProject, let info = song {
+                // Already in your key; the backing is transposed to match.
+                var stems: [AudioEngineManager.Stem] = [.init(url: url, volume: info.referenceLevel, start: clip.startTime, semitones: 0)]
+                if let b = info.backingURL { stems.append(.init(url: b, volume: info.backingLevel, semitones: info.keyShift)) }
+                try audio.play(stems: stems, from: clip.startTime, to: clip.endTime)
+            } else {
+                try audio.play(url: url, speed: speed)
+            }
+            transport = .playingReference
+        } catch {
+            alertMessage = "Couldn't play the phrase in your voice: \(error.localizedDescription)"
+        }
+    }
+
+    /// Settings ▸ My Voice ▸ Set Up.
+    func setUpMyVoice() {
+        guard myVoiceSetupStep == nil else { return }
+        myVoiceSetupError = nil
+        myVoiceSetupStep = (0, 5, "Starting")
+        let stream = MyVoiceInstaller.install(setupScript: Self.myVoiceResource("setup.sh"), server: Self.myVoiceResource("server.py"))
+        Task {
+            for await event in stream {
+                switch event {
+                case let .step(n, total, text): myVoiceSetupStep = (n, total, text)
+                case .finished:
+                    myVoiceSetupStep = nil
+                    myVoiceInstalled = true
+                    refreshMyVoiceDiskSize()
+                case let .failed(why):
+                    myVoiceSetupStep = nil
+                    myVoiceSetupError = why
+                    myVoiceInstalled = MyVoiceHelper.isInstalled
+                }
+            }
+        }
+    }
+
+    /// Settings ▸ My Voice ▸ Remove: deletes the converter (your converted phrases stay in the projects).
+    func removeMyVoice() {
+        Task {
+            await MyVoiceHelper.shared.stop()
+            do { try MyVoiceInstaller.remove() } catch { alertMessage = "Couldn't remove the voice converter: \(error.localizedDescription)" }
+            myVoiceInstalled = MyVoiceHelper.isInstalled
+            myVoiceDiskSize = nil
+        }
+    }
+
+    func refreshMyVoiceDiskSize() {
+        Task {
+            let size = await Task.detached { MyVoiceHelper.installedSize() }.value
+            myVoiceDiskSize = size
+        }
+    }
+
+    /// Bundled with the app (Contents/Resources/myvoice); the source tree when run from Xcode or `swift run`.
+    static func myVoiceResource(_ name: String) -> URL {
+        if let url = Bundle.main.url(forResource: name, withExtension: nil, subdirectory: "myvoice") { return url }
+        return URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appending(path: "scripts/myvoice/\(name)")
+    }
 }

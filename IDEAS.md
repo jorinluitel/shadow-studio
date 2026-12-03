@@ -19,3 +19,9 @@ Parked ideas. Nothing here is built yet; each gets discussed before it's built.
 *Agreed and built 2026-12-03.*
 - Phrases cut at the vocal's breaths; pasted lyrics matched to them. While recording you hear the backing plus a quiet guide singer. Any octave counts. Export = your vocal alone + your vocal over the backing.
 - Possible later: built-in vocal separation (one mixed song in, stems out); a latency calibration (a click you sing back) so timing and export placement are exact on every interface; Fix loop for singing (loop the off notes); hands-free singing through the whole song; slow-down practice for fast runs; harmony parts (score against a second line); vibrato and pitch-stability notes.
+
+## Reference in my voice — built (Milestone 7)
+*Agreed and built 2026-12-03.*
+- Seed-VC voice conversion, your voice learned from your best takes, converted when you first play a phrase (plus the next two ahead).
+- Possible later: use "my voice" in Hands-free and Fix too; convert the whole project in the background as an option; script projects in your voice through Apple's Personal Voice; a short "read this" sample in Settings for projects with no takes yet; faster conversion (a Core ML / MLX port of the model, or a smaller model) since a base M1 needs about 4–5× the phrase length.
+
