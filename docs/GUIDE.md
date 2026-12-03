@@ -23,6 +23,8 @@ Shadow Studio helps you practise speaking or singing by **shadowing**: listen to
 
 ## Quick start
 
+![The welcome screen: import a recording, start a script or song project, or open one](guide/welcome.png)
+
 1. Open Shadow Studio. On the welcome screen, choose one of these:
    - **Import Reference Audio…**: a recording to copy.
    - **New Script Project…**: text you want to read.
@@ -113,6 +115,8 @@ If there aren't enough takes yet, or a conversion fails, the app plays the origi
 
 The middle of the window shows the current phrase:
 
+![A phrase being practised: the script card, the pitch card in Melody lane view, the takes on the right and the transport buttons at the bottom](guide/practice.png)
+
 - **Script card:** the words, highlighted karaoke-style as the reference plays.
   - Words are coloured after a take: green for clear, orange for close, red for missed.
   - Double-click the words to correct them.
@@ -127,6 +131,8 @@ The middle of the window shows the current phrase:
 ## Script projects
 
 **New Script Project… (⌘N)**: paste your text.
+
+![A script project: chapters in the list, the current line highlighted karaoke-style as it's read aloud, with its [slow] style](guide/script.png)
 
 **Writing the script**
 
@@ -161,6 +167,8 @@ The middle of the window shows the current phrase:
 
 **New Song Project… (⌥⌘N)** needs a vocal-only track (the singer alone). A backing track and pasted lyrics are optional.
 
+![A song project: the lyrics and the melody card, with the singer's notes turning green where the take hit them](guide/song.png)
+
 - **Phrases** are cut at the singer's breaths. The lyrics are matched to the phrases. Double-click a phrase's lyrics to fix them.
 - **Melody card:** the singer's notes as named bars (C4, E♭4…), with your voice drawn over them. Any octave counts.
 - **Tuner:** the note you're on, the note to aim for, and how many cents flat or sharp.
@@ -174,6 +182,9 @@ The middle of the window shows the current phrase:
 - **R** plays the phrase (singer and backing). **P** plays your take over the backing.
 - **Key:** move it −6 to +6 semitones from the **Song** menu or with **⌥⌘↑ / ⌥⌘↓**. The backing, the guide and the notes you're scored against all move together.
 - **Levels:** the guide singer while recording, the backing, and the singer on R.
+
+![Under the melody: the singer and your take, the headphone reminder, the key buttons and the three level sliders](guide/song-key-levels.png)
+
 - **Export Song:** two files:
   - your vocal alone, on the song's timeline;
   - your vocal over the backing, in your key.
@@ -196,6 +207,8 @@ Every take is checked automatically, on your Mac, with no internet needed after 
 
 Use the menu on the pitch card to choose a view. The app remembers your choice.
 
+![Four of the pitch views on the same take: Melody lane, Word arrows, Difference line and Shape](guide/pitch-views.png)
+
 | View | Shows |
 |---|---|
 | **Melody lane** (default) | the reference's syllables as bars, with your voice as a green dot; each bar turns green when you hit it and orange when you're off |
@@ -210,6 +223,8 @@ Use the menu on the pitch card to choose a view. The app remembers your choice.
 ## Hands-free
 
 **Transport ▸ Start Hands-Free (⇧⌘H)** practises without touching the keyboard. Each phrase goes:
+
+![Hands-free playing the cue for phrase 2, with the karaoke highlight moving; recording starts when the cue ends](guide/handsfree.png)
 
 1. **Cue:** the reference plays, or, in script projects, the line is read aloud (an option in Settings). With My Voice on, the cue is in your voice.
 2. **Record:** recording starts by itself.
@@ -232,6 +247,8 @@ To control it:
 3. It repeats until they pass.
 
 **Space** pauses. **Esc** or **F** stops.
+
+![Fix on a phrase whose words were all missed: the words being fixed are outlined and the Fix bar says what it's doing](guide/fix.png)
 
 When the words pass, the app does what you chose in **Settings ▸ Fix loop**:
 - **Practice only:** nothing is saved.
@@ -262,6 +279,8 @@ When the words pass, the app does what you chose in **Settings ▸ Fix loop**:
 
 **File ▸ Export… (⌘E)** opens the export window (song projects: **Export Song…**, see [Song projects](#song-projects)).
 
+<img src="guide/export.png" width="620" alt="The export window: format, clean-up, gaps, and markers and subtitles">
+
 - **What:** the full master, one chapter, or all chapters plus the master (script projects).
 - **Format:** WAV 24-bit, WAV 16-bit, or AAC (.m4a).
 - **Clean-up:**
@@ -280,6 +299,8 @@ When the words pass, the app does what you chose in **Settings ▸ Fix loop**:
 ## Settings
 
 Open **Shadow Studio ▸ Settings (⌘,)**.
+
+<img src="guide/settings.png" width="420" alt="Settings: Audio, Hands-free, Fix loop, My Voice and Read Aloud voice">
 
 | Section | What it sets |
 |---|---|
