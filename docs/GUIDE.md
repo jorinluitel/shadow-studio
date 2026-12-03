@@ -213,10 +213,16 @@ The middle of the window shows the current phrase:
 
 **New Song Project… (⌥⌘N)** starts from either:
 
-- **Full song (singer + music):** the song as you'd listen to it (MP3, M4A, WAV…). The Mac separates the singer from the music, about a minute or two for a 3-minute song, then cuts phrases from the singer. The first time, click **Set Up (about 530 MB)**; it's done once and works offline after that.
+- **Full song (singer + music):** the song as you'd listen to it (MP3, M4A, WAV…). The Mac separates the singer from the music, about a minute or two for a 3-minute song, then cuts phrases from the singer. The first time, click **Set Up (about 560 MB)**; it's done once and works offline after that.
 - **Separate stems:** a vocal-only track (the singer alone) and, if you have it, the backing track without the singer.
 
 Pasted lyrics are optional either way.
+
+<img src="guide/new-song-full.png" width="520" alt="New Song Project with Full song (singer + music) chosen: choose the song, and the Mac separates the singer from the music">
+
+The splitter is listed in **Settings ▸ Song splitter**, with its size and **Remove…**:
+
+<img src="guide/song-splitter-settings.png" width="520" alt="Settings ▸ Song splitter: Ready, with its size and a Remove button">
 
 ![A song project: the lyrics and the melody card, with the singer's notes turning green where the take hit them](guide/song.png)
 

@@ -22,7 +22,7 @@ Ideas for the app. Each one is discussed before it's built. Built ideas keep the
 ## Song projects (singing) — built
 *Agreed and built 2026-12-03.*
 - Phrases cut at the vocal's breaths; pasted lyrics matched to them. While recording you hear the backing plus a quiet guide singer. Any octave counts. Export = your vocal alone + your vocal over the backing.
-- Built-in vocal separation — built: New Song ▸ Full song splits it on the Mac with Demucs (MIT, CPU, a minute or two per song, about 530 MB once).
+- Built-in vocal separation — built: New Song ▸ Full song splits it on the Mac with Demucs (MIT, CPU, a minute or two per song, about 560 MB once).
 - Possible later: a latency calibration (a click you sing back) so timing and export placement are exact on every interface; Fix loop for singing (loop the off notes); hands-free singing through the whole song; slow-down practice for fast runs; harmony parts (score against a second line); vibrato and pitch-stability notes.
 
 ## My Voice (the reference in your own voice) — built
