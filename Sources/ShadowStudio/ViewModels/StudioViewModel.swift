@@ -2643,8 +2643,13 @@ extension StudioViewModel {
     /// Bundled with the app (Contents/Resources/myvoice); the source tree when run from Xcode or `swift run`.
     static func myVoiceResource(_ name: String) -> URL {
         if let url = Bundle.main.url(forResource: name, withExtension: nil, subdirectory: "myvoice") { return url }
+        #if DEBUG
+        // Only in debug builds, so a released app doesn't carry the build machine's folder path.
         return URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .appending(path: "scripts/myvoice/\(name)")
+        #else
+        return Bundle.main.bundleURL.appending(path: "Contents/Resources/myvoice/\(name)")
+        #endif
     }
 }
