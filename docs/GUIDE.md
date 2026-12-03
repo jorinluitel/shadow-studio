@@ -26,6 +26,8 @@ Shadow Studio helps you practise speaking or singing by **shadowing**: listen to
 
 **[Download the latest Shadow Studio](https://github.com/jorinluitel/shadow-studio/releases/latest)**: get the `.zip` file under **Assets**.
 
+Latest release: **[v0.2.0](https://github.com/jorinluitel/shadow-studio/releases/tag/v0.2.0)** — record your voice once, make every line in your voice, and export the project in your voice ([My Voice](#my-voice-hear-it-in-your-own-voice)). [All releases](https://github.com/jorinluitel/shadow-studio/releases).
+
 You need macOS 15 or later on an Apple silicon Mac (M1 or newer).
 
 1. Double-click the zip, then move **ShadowStudio** to your Applications folder.
