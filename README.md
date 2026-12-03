@@ -2,6 +2,8 @@
 
 SwiftUI app for macOS 15+ (iOS 18 ready) for vocal shadowing. It slices a long reference recording into short phrases, lets you record each phrase line by line, and exports a stitched master WAV. Each phrase has a karaoke script (word timings), a reference-vs-you pitch view and a per-word pronunciation check. Script projects let you paste a script, narrate it sentence by sentence with style tags, and export chapter WAVs with markers. Song projects add singing practice over a backing track, and My Voice plays any reference in your own voice. Speech recognition is WhisperKit (`openai_whisper-base.en`, Core ML); the voice converter is Seed-VC (optional, run separately); everything else uses Apple frameworks only.
 
+**[⬇ Download Shadow Studio](https://github.com/jorinluitel/shadow-studio/releases/latest)** for macOS 15+ on Apple silicon ([how to install](docs/GUIDE.md#download-and-install)).
+
 **New here? Read the [Shadow Studio guide](docs/GUIDE.md)**: every feature, where to find it, and all the keyboard shortcuts.
 
 ![Shadow Studio: a phrase with its karaoke script highlighting as the reference plays](docs/screenshot.png)

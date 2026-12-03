@@ -3,6 +3,7 @@
 Shadow Studio helps you practise speaking or singing by **shadowing**: listen to a short phrase, say it back the same way, then compare. This guide lists everything the app can do and where to find it.
 
 **Contents**
+- [Download and install](#download-and-install)
 - [Quick start](#quick-start)
 - [My Voice: hear it in your own voice](#my-voice-hear-it-in-your-own-voice)
 - [Three kinds of project](#three-kinds-of-project)
@@ -18,6 +19,24 @@ Shadow Studio helps you practise speaking or singing by **shadowing**: listen to
 - [Settings](#settings)
 - [Keyboard shortcuts](#keyboard-shortcuts)
 - [Where files are kept](#where-files-are-kept)
+
+---
+
+## Download and install
+
+**[Download the latest Shadow Studio](https://github.com/jorinluitel/shadow-studio/releases/latest)**: get the `.zip` file under **Assets**.
+
+You need macOS 15 or later on an Apple silicon Mac (M1 or newer).
+
+1. Double-click the zip, then move **ShadowStudio** to your Applications folder.
+2. The app isn't notarized by Apple, so the first time macOS says it can't check it. Open it once, click **Done**, then go to **System Settings ▸ Privacy & Security**, scroll down and click **Open Anyway** next to Shadow Studio.
+   Or, in Terminal:
+   ```bash
+   xattr -dr com.apple.quarantine /Applications/ShadowStudio.app
+   ```
+3. Allow microphone access when asked.
+
+The first time you check a take, the speech model (about 145 MB) downloads once. After that the app works offline.
 
 ---
 
