@@ -186,7 +186,7 @@ struct SongSplitterSetup: View {
                 HStack {
                     Text("Separating needs a one-time setup.").font(.callout)
                     Spacer()
-                    Button("Set Up (about 560 MB)…") { model.setUpSongSplitter() }
+                    Button("Set Up (about 600 MB)…") { model.setUpSongSplitter() }
                 }
                 if let why = model.songSplitterSetupError {
                     Text("Setup didn't finish: \(why)").font(.caption).foregroundStyle(.red)

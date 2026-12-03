@@ -213,7 +213,7 @@ The middle of the window shows the current phrase:
 
 **New Song Project… (⌥⌘N)** starts from either:
 
-- **Full song (singer + music):** the song as you'd listen to it (MP3, M4A, WAV…). The Mac separates the singer from the music, about a minute or two for a 3-minute song, then cuts phrases from the singer. The first time, click **Set Up (about 560 MB)**; it's done once and works offline after that.
+- **Full song (singer + music):** the song as you'd listen to it (MP3, M4A, WAV…). The Mac separates the singer from the music, about a minute or two for a 3-minute song, then cuts phrases from the singer. The first time, click **Set Up (about 600 MB)**; it's done once and works offline after that.
 - **Separate stems:** a vocal-only track (the singer alone) and, if you have it, the backing track without the singer.
 
 Pasted lyrics are optional either way.
