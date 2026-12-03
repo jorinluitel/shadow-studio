@@ -1,4 +1,4 @@
-# Shadow Studio — Milestones 1–7
+# Shadow Studio
 
 SwiftUI app for macOS 15+ (iOS 18 ready). It slices a long reference recording into short phrases, lets you record each phrase line by line, and exports a stitched master WAV. Milestone 2 adds a karaoke script (word timings), a reference-vs-you pitch view and a per-word pronunciation check. Milestone 3 adds script projects: paste a script, narrate it sentence by sentence with style tags, and export chapter WAVs plus After Effects markers. Speech recognition is WhisperKit (`openai_whisper-base.en`, Core ML); everything else uses Apple frameworks only.
 
