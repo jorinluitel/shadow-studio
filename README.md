@@ -6,6 +6,32 @@ SwiftUI app for macOS 15+ (iOS 18 ready). It slices a long reference recording i
 
 ![Shadow Studio: a phrase with its karaoke script highlighting as the reference plays](docs/screenshot.png)
 
+## Screenshots
+
+Click a picture to read about it in the guide.
+
+<table>
+<tr>
+<td align="center" valign="top" width="33%"><a href="docs/GUIDE.md#quick-start"><img src="docs/guide/welcome.png" width="260" alt="Welcome screen"></a><br><sub>Welcome screen</sub></td>
+<td align="center" valign="top" width="33%"><a href="docs/GUIDE.md#practising-a-phrase"><img src="docs/guide/practice.png" width="260" alt="Practising a phrase"></a><br><sub>Practising a phrase</sub></td>
+<td align="center" valign="top" width="33%"><a href="docs/GUIDE.md#my-voice-hear-it-in-your-own-voice"><img src="docs/my-voice.png" width="260" alt="My Voice (voice cloning)"></a><br><sub>My Voice (voice cloning)</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top" width="33%"><a href="docs/GUIDE.md#script-projects"><img src="docs/guide/script.png" width="260" alt="Script projects"></a><br><sub>Script projects</sub></td>
+<td align="center" valign="top" width="33%"><a href="docs/GUIDE.md#song-projects"><img src="docs/guide/song.png" width="260" alt="Song projects"></a><br><sub>Song projects</sub></td>
+<td align="center" valign="top" width="33%"><a href="docs/GUIDE.md#song-projects"><img src="docs/guide/song-key-levels.png" width="260" alt="Song key and levels"></a><br><sub>Song key and levels</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top" width="33%"><a href="docs/GUIDE.md#hands-free"><img src="docs/guide/handsfree.png" width="260" alt="Hands-free"></a><br><sub>Hands-free</sub></td>
+<td align="center" valign="top" width="33%"><a href="docs/GUIDE.md#fix-wrong-words"><img src="docs/guide/fix.png" width="260" alt="Fix wrong words"></a><br><sub>Fix wrong words</sub></td>
+<td align="center" valign="top" width="33%"><a href="docs/GUIDE.md#exporting"><img src="docs/guide/export.png" width="260" alt="Exporting"></a><br><sub>Exporting</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top" width="33%"><a href="docs/GUIDE.md#pitch-views"><img src="docs/guide/pitch-views.png" width="260" alt="Six pitch views"></a><br><sub>Six pitch views</sub></td>
+<td align="center" valign="top" width="33%"><a href="docs/GUIDE.md#settings"><img src="docs/guide/settings.png" width="260" alt="Settings"></a><br><sub>Settings</sub></td>
+</tr>
+</table>
+
 **Offline:** the speech model (about 145 MB) downloads once to `~/Library/Application Support/Shadow Studio/Models`. After that, script generation and take checks run with no network (verified with network access blocked). "Read Aloud" uses the Mac's own voices (`AVSpeechSynthesizer`); for the best sound, install a Premium or Enhanced English voice in System Settings ▸ Accessibility ▸ Spoken Content.
 
 ## Script projects (Milestone 3)
