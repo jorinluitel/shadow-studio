@@ -194,6 +194,14 @@ private struct WelcomeView: View {
             .padding(.vertical, 9)
             .background(Color.accentColor.opacity(0.10), in: RoundedRectangle(cornerRadius: 8))
             #endif
+            HStack(spacing: 6) {
+                if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String {
+                    Text("Version \(version)").foregroundStyle(.secondary)
+                    Text("·").foregroundStyle(.secondary)
+                }
+                Link("What's new: latest release", destination: URL(string: "https://github.com/jorinluitel/shadow-studio/releases/latest")!)
+            }
+            .font(.footnote)
         }
         .padding(40)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
