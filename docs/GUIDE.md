@@ -40,6 +40,8 @@ The menus **Transport**, **Song** and **Script** list every action, so you can a
 
 My Voice uses **voice cloning** to play the reference in *your* voice. It keeps the same words, timing and rise and fall (or, in a song, the same melody). Copying the delivery is easier when the voice already sounds like you.
 
+![My Voice on: the toolbar button (top right), the Original | My voice switch on the Reference card, the "My Voice is on" bar above the meter, and the R button labelled My Voice](my-voice.png)
+
 **Where to find it**
 
 You can turn it on or off in any of these places; they all do the same thing.
