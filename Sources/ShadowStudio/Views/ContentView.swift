@@ -22,6 +22,16 @@ struct ContentView: View {
                 }
                 .navigationTitle(model.session?.name ?? "Shadow Studio")
                 .toolbar {
+                    #if os(macOS)
+                    ToolbarItem(placement: .primaryAction) {
+                        Toggle(isOn: $model.useMyVoice) {
+                            Label("My Voice", systemImage: model.useMyVoice ? "person.wave.2.fill" : "person.wave.2")
+                        }
+                        .toggleStyle(.button)
+                        .labelStyle(.titleAndIcon)
+                        .help("My Voice: hear the reference in your own voice (voice cloning, on this Mac). ⌥⌘M")
+                    }
+                    #endif
                     ToolbarItem(placement: .primaryAction) {
                         Button {
                             showInspector.toggle()
@@ -172,6 +182,18 @@ private struct WelcomeView: View {
             Text("Audio: WAV, MP3, M4A or AAC · Script: paste text, # headings make chapters · Song: a vocal stem, optional backing and lyrics · projects are saved in Documents ▸ Shadow Studio")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
+            #if os(macOS)
+            HStack(spacing: 8) {
+                Image(systemName: "person.wave.2.fill").foregroundStyle(Color.accentColor)
+                Text("**My Voice** (voice cloning): hear any reference in your own voice. Turn it on with the My Voice button in the toolbar once a project is open (⌥⌘M).")
+                    .font(.callout)
+                Link("Guide", destination: URL(string: "https://github.com/jorinluitel/shadow-studio/blob/main/docs/GUIDE.md")!)
+                    .font(.callout)
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 9)
+            .background(Color.accentColor.opacity(0.10), in: RoundedRectangle(cornerRadius: 8))
+            #endif
         }
         .padding(40)
         .frame(maxWidth: .infinity, maxHeight: .infinity)

@@ -46,6 +46,10 @@ struct ShadowStudioApp: App {
                 Button(model.isScriptProject ? "Read Line Aloud  (R)" : model.isSongProject ? "Play Phrase  (R)" : "Play Reference  (R)") { model.toggleReference() }.disabled(!model.hasSession)
                 Button("Record / Stop Take  (Space)") { model.toggleRecording() }.disabled(!model.hasSession)
                 Button("Play My Take  (P)") { model.toggleSelectedTake() }.disabled(!model.hasSession)
+                #if os(macOS)
+                Toggle("Play Reference in My Voice", isOn: $model.useMyVoice)
+                    .keyboardShortcut("m", modifiers: [.command, .option])
+                #endif
                 Divider()
                 Button("Next Phrase  (→)") { model.nextPhrase() }.disabled(!model.canGoNext)
                 Button("Previous Phrase  (←)") { model.previousPhrase() }.disabled(!model.canGoPrevious)
@@ -74,6 +78,10 @@ struct ShadowStudioApp: App {
                     Button("Clear Words Chosen for Fix") { model.clearFixSelection() }
                         .disabled(model.fixSelection.isEmpty)
                 }
+            }
+            CommandGroup(replacing: .help) {
+                Link("Shadow Studio Guide", destination: URL(string: "https://github.com/jorinluitel/shadow-studio/blob/main/docs/GUIDE.md")!)
+                Link("My Voice (Voice Cloning) Help", destination: URL(string: "https://github.com/jorinluitel/shadow-studio/blob/main/docs/GUIDE.md#my-voice-hear-it-in-your-own-voice")!)
             }
             CommandMenu("Song") {
                 Button("Raise Key a Semitone") { model.setKeyShift((model.song?.keyShift ?? 0) + 1) }

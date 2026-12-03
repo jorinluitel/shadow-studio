@@ -26,6 +26,9 @@ struct PracticeDeckView: View {
                 VStack(spacing: 12) {
                     if model.isHandsFree { HandsFreeBar(model: model) }
                     if model.isFixing { FixBar(model: model) }
+                    #if os(macOS)
+                    if model.useMyVoice { MyVoiceBar(model: model, clip: clip) }
+                    #endif
                     meter
                     transport
                 }
@@ -322,8 +325,8 @@ struct PracticeDeckView: View {
             .disabled(!model.canGoPrevious)
 
             TransportButton(
-                title: referenceIsPlaying ? "Stop" : (model.isScriptProject ? "Read Aloud" : model.isSongProject ? "Phrase" : "Reference"), key: "R",
-                systemImage: referenceIsPlaying ? "stop.fill" : (model.isScriptProject ? "speaker.wave.2.fill" : "play.fill"),
+                title: referenceIsPlaying ? "Stop" : (model.useMyVoice ? "My Voice" : model.isScriptProject ? "Read Aloud" : model.isSongProject ? "Phrase" : "Reference"), key: "R",
+                systemImage: referenceIsPlaying ? "stop.fill" : (model.useMyVoice ? "person.wave.2.fill" : model.isScriptProject ? "speaker.wave.2.fill" : "play.fill"),
                 tint: .accentColor, action: model.toggleReference
             )
             .keyboardShortcut(shortcut("r"))

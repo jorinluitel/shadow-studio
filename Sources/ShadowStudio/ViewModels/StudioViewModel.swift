@@ -754,6 +754,16 @@ final class StudioViewModel {
         speechTask = Task {
             let line = await speaker.render(words, speed: speed)
             guard !Task.isCancelled, activeIndex == index else { return }
+            // "My voice": the Mac's reading, re-voiced in your voice (same length, so the karaoke timings hold).
+            var mine: URL?
+            if let line, useMyVoice, myVoiceInstalled {
+                let cached = myVoiceLineURL(line) != nil
+                if !cached, handsFree == .cue { handsFreeMessage = "Making line \(index + 1) in your voice…" }
+                mine = await myVoiceLine(line, index: index)
+                if handsFree == .cue { handsFreeMessage = nil }
+                guard !Task.isCancelled, activeIndex == index else { return }
+                prefetchMyVoiceLines(after: index)
+            }
             isPreparingSpeech = false
             speechTask = nil
             guard let line else {
@@ -761,7 +771,7 @@ final class StudioViewModel {
                 return
             }
             do {
-                try audio.play(buffer: line.buffer)
+                if let mine { try audio.play(url: mine) } else { try audio.play(buffer: line.buffer) }
                 spokenLine = line
                 speakingClipIndex = index
                 transport = .playingReference
@@ -1557,8 +1567,15 @@ final class StudioViewModel {
                     fixReferenceWords = line.timedWords
                 }
                 guard token == fixToken, fix == .cue, let line = fixSpoken else { return }
+                var mine: URL?
+                if useMyVoice, myVoiceInstalled {
+                    if myVoiceLineURL(line) == nil { fixMessage = "Making it in your voice…" }
+                    mine = await myVoiceLine(line, index: clip.index)
+                    guard token == fixToken, fix == .cue else { return }
+                    fixMessage = nil
+                }
                 do {
-                    try audio.play(buffer: line.buffer)
+                    if let mine { try audio.play(url: mine) } else { try audio.play(buffer: line.buffer) }
                     transport = .playingReference
                 } catch {
                     fixListenSoon()
@@ -2367,8 +2384,9 @@ extension StudioViewModel {
 // MARK: - Reference in my voice (Milestone 7)
 
 extension StudioViewModel {
-    /// "My voice" applies to recordings and songs (scripts have no reference recording).
-    var myVoiceApplies: Bool { session != nil && !isScriptProject }
+    /// "My voice" applies to every project: recordings and songs convert the
+    /// reference; scripts convert the Mac voice's reading of each line.
+    var myVoiceApplies: Bool { session != nil }
 
     /// The key the converted phrase is made in (songs follow your key change).
     private var myVoiceSemitones: Int { isSongProject ? (song?.keyShift ?? 0) : 0 }
@@ -2489,20 +2507,24 @@ extension StudioViewModel {
     /// Converts one phrase (once; concurrent asks share the job).
     func convertForMyVoice(_ clip: PhraseClip) async -> URL? {
         guard let s = session, let sample = myVoiceSample, let source = clip.referenceClipURL else { return nil }
-        let store = MyVoice.Store(project: s)
         let semitones = myVoiceSemitones
-        let out = store.convertedURL(phrase: clip.index, sample: sample, semitones: semitones)
+        let out = MyVoice.Store(project: s).convertedURL(phrase: clip.index, sample: sample, semitones: semitones)
+        return await convertMyVoice(source: source, out: out, mode: isSongProject ? .singing : .speech, semitones: semitones, index: clip.index, length: clip.duration)
+    }
+
+    /// Runs one conversion through the helper (shared when asked twice).
+    private func convertMyVoice(source: URL, out: URL, mode: MyVoice.Mode, semitones: Int, index: Int, length: Double) async -> URL? {
+        guard let s = session else { return nil }
         if FileManager.default.fileExists(atPath: out.path) { return out }
         if let job = myVoiceJobs[out.path] { return await job.value }
-        let mode: MyVoice.Mode = isSongProject ? .singing : .speech
+        let voice = MyVoice.Store(project: s).sampleURL
         let server = Self.myVoiceResource("server.py")
-        let length = clip.duration
         let job = Task<URL?, Never> { [weak self] in
-            await MainActor.run { _ = self?.myVoiceConverting.insert(clip.index) }
-            defer { Task { @MainActor in self?.myVoiceConverting.remove(clip.index) } }
+            await MainActor.run { _ = self?.myVoiceConverting.insert(index) }
+            defer { Task { @MainActor in self?.myVoiceConverting.remove(index) } }
             do {
                 let seconds = try await MyVoiceHelper.shared.convert(
-                    source: source, voice: store.sampleURL, out: out, mode: mode, semitones: semitones, steps: mode.steps, server: server
+                    source: source, voice: voice, out: out, mode: mode, semitones: semitones, steps: mode.steps, server: server
                 )
                 await MainActor.run { self?.myVoiceLastTiming = (seconds, length) }
                 return out
@@ -2515,6 +2537,51 @@ extension StudioViewModel {
         let url = await job.value
         myVoiceJobs[out.path] = nil
         return url
+    }
+
+    /// Identifies a Mac-voice reading: its text, and its length (which
+    /// changes with the voice and the pace).
+    private func myVoiceLineKey(_ line: LineSpeaker.SpokenLine) -> String {
+        MyVoice.sampleID(for: [line.text, String(line.buffer.frameLength), String(Int(line.buffer.format.sampleRate))])
+    }
+
+    /// A script line already made in your voice.
+    func myVoiceLineURL(_ line: LineSpeaker.SpokenLine) -> URL? {
+        guard let s = session, let sample = myVoiceSample else { return nil }
+        let url = MyVoice.Store(project: s).convertedURL(lineKey: myVoiceLineKey(line), sample: sample)
+        return FileManager.default.fileExists(atPath: url.path) ? url : nil
+    }
+
+    /// The Mac voice's reading of a line, in your voice (made once). Nil when
+    /// there isn't enough of your voice yet or the conversion failed.
+    func myVoiceLine(_ line: LineSpeaker.SpokenLine, index: Int) async -> URL? {
+        guard myVoiceInstalled, await buildMyVoiceSample(), let s = session, let sample = myVoiceSample else { return nil }
+        let key = myVoiceLineKey(line)
+        let out = MyVoice.Store(project: s).convertedURL(lineKey: key, sample: sample)
+        if FileManager.default.fileExists(atPath: out.path) { return out }
+        let source = FileManager.default.temporaryDirectory.appending(path: "ShadowStudioMyVoice/line_\(key).wav")
+        do {
+            try FileManager.default.createDirectory(at: source.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try MyVoice.writeBuffer(line.buffer, to: source)
+        } catch {
+            myVoiceError = "Couldn't prepare the line: \(error.localizedDescription)"
+            return nil
+        }
+        let length = Double(line.buffer.frameLength) / line.buffer.format.sampleRate
+        return await convertMyVoice(source: source, out: out, mode: .speech, semitones: 0, index: index, length: length)
+    }
+
+    /// Script projects: reads and converts the next two lines ahead.
+    private func prefetchMyVoiceLines(after index: Int) {
+        let next = clips.filter { $0.index == index + 1 || $0.index == index + 2 }.sorted { $0.index < $1.index }
+        for clip in next where !clip.transcriptText.isEmpty {
+            let words = clip.words.map(\.word).joined(separator: " ")
+            let speed = Float(scriptPace(for: clip) / 180).clamped(0.6, 1.3)
+            Task {
+                guard let line = await speaker.render(words, speed: speed), useMyVoice else { return }
+                _ = await myVoiceLine(line, index: clip.index)
+            }
+        }
     }
 
     func playConverted(_ url: URL, clip: PhraseClip) {

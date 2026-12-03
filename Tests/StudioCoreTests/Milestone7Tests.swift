@@ -91,19 +91,35 @@ struct MyVoiceStoreTests {
         try writeTake(store.sampleURL, seconds: 1)
         let old = MyVoice.Sample(id: "old1", takes: ["x.wav"], seconds: 9, createdAt: Date())
         let new = MyVoice.Sample(id: "new2", takes: ["y.wav"], seconds: 12, createdAt: Date())
-        for url in [store.convertedURL(phrase: 0, sample: old), store.convertedURL(phrase: 1, sample: old), store.convertedURL(phrase: 0, sample: new)] {
+        for url in [store.convertedURL(phrase: 0, sample: old), store.convertedURL(phrase: 1, sample: old), store.convertedURL(phrase: 0, sample: new),
+                    store.convertedURL(lineKey: "k1", sample: old), store.convertedURL(lineKey: "k1", sample: new)] {
             try Data().write(to: url)
         }
         try store.save(new)
         #expect(store.loadSample()?.id == "new2")
         store.removeConverted(except: new)
         let left = try FileManager.default.contentsOfDirectory(atPath: dir.path).filter { $0.hasPrefix("phrase_") }
-        #expect(left == ["phrase_001_new2.wav"])
+        #expect(left.sorted() == ["phrase_001_new2.wav"])
+        let lines = try FileManager.default.contentsOfDirectory(atPath: dir.path).filter { $0.hasPrefix("line_") }
+        #expect(lines == ["line_k1_new2.wav"])
         #expect(FileManager.default.fileExists(atPath: store.sampleURL.path))
     }
 
     @Test func storeLivesInTheProject() {
         let s = ProjectSession(name: "x", sourceAudioURL: URL(fileURLWithPath: "/a.wav"), outputDirectoryURL: URL(fileURLWithPath: "/proj"))
         #expect(MyVoice.Store(project: s).directory.path == "/proj/myvoice")
+    }
+
+    @Test func writesARenderedBufferAsMono() throws {
+        let dir = try folder()
+        let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 22_050, channels: 1, interleaved: false)!
+        let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 22_050)!
+        buffer.frameLength = 22_050
+        for i in 0 ..< 22_050 { buffer.floatChannelData![0][i] = 0.2 * sin(Float(i) * 0.05) }
+        let url = dir.appending(path: "line.wav")
+        try MyVoice.writeBuffer(buffer, to: url)
+        let file = try AVAudioFile(forReading: url)
+        #expect(file.length == 22_050)
+        #expect(file.processingFormat.sampleRate == 22_050)
     }
 }

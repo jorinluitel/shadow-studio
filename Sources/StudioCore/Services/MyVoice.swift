@@ -120,6 +120,17 @@ public enum MyVoice {
         return String(h, radix: 16)
     }
 
+    /// Writes a rendered buffer (the Mac voice) as a mono WAV for the converter.
+    public static func writeBuffer(_ buffer: AVAudioPCMBuffer, to url: URL) throws {
+        let rate = buffer.format.sampleRate
+        guard let mono = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: rate, channels: 1, interleaved: false) else {
+            throw StudioAudioError.formatConversionFailed("line format")
+        }
+        let out = try StudioAudioFormat.convert(buffer, to: mono)
+        guard let ch = out.floatChannelData else { throw StudioAudioError.formatConversionFailed("line buffer") }
+        try writeMono(Array(UnsafeBufferPointer(start: ch[0], count: Int(out.frameLength))), sampleRate: rate, to: url)
+    }
+
     static func writeMono(_ x: [Float], sampleRate rate: Double, to url: URL) throws {
         let file = try StudioAudioFormat.createWAV(at: url, sampleRate: rate, channels: 1, bitDepth: 24)
         guard let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: rate, channels: 1, interleaved: false),
@@ -163,10 +174,16 @@ public enum MyVoice {
             return directory.appending(path: String(format: "phrase_%03d_%@%@.wav", index + 1, sample.id, key))
         }
 
-        /// Removes converted phrases made from any other sample.
+        /// A script line (the Mac voice reading it) in your voice. `key`
+        /// identifies the spoken audio: the text, voice and pace.
+        public func convertedURL(lineKey key: String, sample: Sample) -> URL {
+            directory.appending(path: "line_\(key)_\(sample.id).wav")
+        }
+
+        /// Removes converted phrases and lines made from any other sample.
         public func removeConverted(except sample: Sample?) {
             let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
-            for f in files where f.lastPathComponent.hasPrefix("phrase_") {
+            for f in files where f.lastPathComponent.hasPrefix("phrase_") || f.lastPathComponent.hasPrefix("line_") {
                 if let s = sample, f.lastPathComponent.contains("_\(s.id)") { continue }
                 try? FileManager.default.removeItem(at: f)
             }

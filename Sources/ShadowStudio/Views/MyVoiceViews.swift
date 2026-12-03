@@ -9,7 +9,7 @@ struct MyVoiceSwitch: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            if model.useMyVoice { status }
+            if model.useMyVoice { MyVoiceStatus(model: model, clip: clip) }
             Picker("Reference voice", selection: $model.useMyVoice) {
                 Text("Original").tag(false)
                 Text("My voice").tag(true)
@@ -41,7 +41,14 @@ struct MyVoiceSwitch: View {
         }
     }
 
-    @ViewBuilder private var status: some View {
+}
+
+/// What "my voice" is doing for this phrase.
+struct MyVoiceStatus: View {
+    @Bindable var model: StudioViewModel
+    let clip: PhraseClip
+
+    var body: some View {
         if !model.myVoiceInstalled {
             SettingsLink { Text("Set up in Settings…") }
                 .font(.caption)
@@ -63,15 +70,44 @@ struct MyVoiceSwitch: View {
                 .lineLimit(1)
                 .truncationMode(.tail)
                 .help(error)
-        } else if model.myVoiceURL(for: clip) != nil {
+        } else if !model.isScriptProject, model.myVoiceURL(for: clip) != nil {
             Label("Ready", systemImage: "checkmark.circle")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         } else {
-            Text("Press R to make it")
+            Text(model.isScriptProject ? "Press R to hear the line in your voice" : "Press R to make it")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
+    }
+}
+
+/// Shown above the level meter while "My Voice" is on, in every kind of
+/// project, so it's always clear the reference plays in your voice.
+struct MyVoiceBar: View {
+    @Bindable var model: StudioViewModel
+    let clip: PhraseClip
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "person.wave.2.fill")
+                .foregroundStyle(Color.accentColor)
+            Text("My Voice is on")
+                .font(.callout.weight(.semibold))
+            Text(model.isScriptProject ? "R reads the line in your voice" : model.isSongProject ? "R plays the phrase sung in your voice" : "R plays the reference in your voice")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+            Spacer(minLength: 8)
+            MyVoiceStatus(model: model, clip: clip)
+                .lineLimit(1)
+            Button("Turn Off") { model.useMyVoice = false }
+                .controlSize(.small)
+                .help("Go back to the original voice (⌥⌘M)")
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 7)
+        .background(Color.accentColor.opacity(0.10), in: RoundedRectangle(cornerRadius: 8))
     }
 }
 

@@ -2,6 +2,8 @@
 
 SwiftUI app for macOS 15+ (iOS 18 ready). It slices a long reference recording into short phrases, lets you record each phrase line by line, and exports a stitched master WAV. Milestone 2 adds a karaoke script (word timings), a reference-vs-you pitch view and a per-word pronunciation check. Milestone 3 adds script projects: paste a script, narrate it sentence by sentence with style tags, and export chapter WAVs plus After Effects markers. Speech recognition is WhisperKit (`openai_whisper-base.en`, Core ML); everything else uses Apple frameworks only.
 
+**New here? Read the [Shadow Studio guide](docs/GUIDE.md)**: every feature, where to find it, and all the keyboard shortcuts.
+
 ![Shadow Studio: a phrase with its karaoke script highlighting as the reference plays](docs/screenshot.png)
 
 **Offline:** the speech model (about 145 MB) downloads once to `~/Library/Application Support/Shadow Studio/Models`. After that, script generation and take checks run with no network (verified with network access blocked). "Read Aloud" uses the Mac's own voices (`AVSpeechSynthesizer`); for the best sound, install a Premium or Enhanced English voice in System Settings ▸ Accessibility ▸ Spoken Content.
@@ -86,7 +88,8 @@ SwiftUI app for macOS 15+ (iOS 18 ready). It slices a long reference recording i
 - **Setup:** Settings ▸ My Voice ▸ **Set Up** downloads the converter once (about 3.6 GB on disk) into `~/Library/Application Support/Shadow Studio/MyVoice`, with progress; **Remove…** deletes it. Runs offline afterwards.
 - **The converter** is [Seed-VC](https://github.com/Plachtaa/seed-vc) (GPL-3.0), pinned to commit `51383ef`, run as a separate program (`scripts/myvoice/server.py`, GPL-3.0 because it uses Seed-VC; the rest of Shadow Studio is separate). It stays loaded while the app runs and takes one JSON request per phrase. `scripts/myvoice/setup.sh` installs it (uv, Python 3.10, PyTorch 2.5.1, the f0-conditioned 44.1 kHz model). On Apple GPUs the BigVGAN vocoder is run in 120-frame pieces (its upsampling fails past 65,536 samples on MPS).
 - **Hands-free and Fix** use it too: with My voice on, each cue plays the phrase (or the Fix stretch) in your voice. A phrase that isn't made yet shows "Making phrase N in your voice… (about N s)" (estimated from this Mac's last conversion) and plays when ready; the next two are made while you record. Without enough takes for a sample, or if a conversion fails, the cue falls back to the original.
-- Script projects keep the Mac voice (they have no reference recording).
+- **Script projects** use it too: R (and the Hands-free and Fix cues) plays the Mac's Read Aloud line re-voiced in your voice. The conversion keeps the reading's length, so the karaoke highlight still lines up. Lines are saved as `myvoice/line_<key>_<sample>.wav`, where the key comes from the text and the rendered length, so a new pace or voice makes a fresh one. The next two lines are made ahead.
+- **Easy to find:** a **My Voice** toggle in the toolbar, **Transport ▸ Play Reference in My Voice (⌥⌘M)**, a "My Voice is on" bar above the level meter (with its status and a Set Up link), the R button labelled "My Voice" while on, and a note on the welcome screen. **Help ▸ My Voice (Voice Cloning) Help** opens the guide.
 
 ## Layout
 - `Sources/StudioCore/Models`: `ProjectSession` (audio / script kind, chapters), `PhraseClip`, `SlicerSettings`, `SongInfo` (stems, lyrics, key, levels, `SingingEvaluation`), `Analysis` (`TimedWord`, `PitchPoint`, `WordMatchStatus`, `TakeEvaluation`, `DeliveryStyle`)
@@ -102,7 +105,7 @@ SwiftUI app for macOS 15+ (iOS 18 ready). It slices a long reference recording i
 ## Build and run
 ```bash
 scripts/build-app.sh && open build/ShadowStudio.app   # signed .app with Hardened Runtime + mic entitlement
-scripts/test.sh                                       # 129 tests
+scripts/test.sh                                       # 130 tests
 swift run SlicerCheck                                 # end-to-end slicer check
 swift run SlicerCheck --transcribe <projectDir> 5     # script + pitch for 5 phrases (read-only)
 swift run SlicerCheck --evaluate take.wav "script"    # score one recording against a script
@@ -113,6 +116,6 @@ With Xcode, open `Package.swift`, choose the **ShadowStudio** scheme and run. Th
 The linker embeds Info.plist in the binary, so the mic prompt appears when running from Xcode as well.
 
 ## Keys
-Space = record/stop · R = play reference (script projects: read the line aloud) · P = play my take · F = fix wrong words (⌘-click words to choose) · ← / → = previous/next phrase · 1–5 = delivery style · ⌘J = next unrecorded · ⌥→ = next to redo · ⌘N = new script project · ⌥⌘N = new song project · ⌥⌘↑ / ⌥⌘↓ = song key · ⌘O = import · ⇧⌘O = open project · ⌘E = export… · ⇧⌘E = edit script · ⇧⌘H = hands-free (Space pause / continue, Esc stop) · ⌘, = settings · ⇧⌘K = generate karaoke script · double-click the script to correct it
+Space = record/stop · R = play reference (script projects: read the line aloud) · ⌥⌘M = My Voice on/off · P = play my take · F = fix wrong words (⌘-click words to choose) · ← / → = previous/next phrase · 1–5 = delivery style · ⌘J = next unrecorded · ⌥→ = next to redo · ⌘N = new script project · ⌥⌘N = new song project · ⌥⌘↑ / ⌥⌘↓ = song key · ⌘O = import · ⇧⌘O = open project · ⌘E = export… · ⇧⌘E = edit script · ⇧⌘H = hands-free (Space pause / continue, Esc stop) · ⌘, = settings · ⇧⌘K = generate karaoke script · double-click the script to correct it
 
 Projects are saved in `~/Documents/Shadow Studio/<name>/`, which holds `session.json` (scripts and take scores are saved there; pitch is recomputed on demand), `reference/` (audio projects), `script.md` (script projects), `stems/` (song projects), `takes/` and `exports/`.
