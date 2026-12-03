@@ -84,11 +84,34 @@ While it's on:
 2. Setup downloads the voice converter (about 3.6 GB) and shows its progress.
 3. After that it works offline. **Remove…** in the same place deletes it.
 
+**Record your voice (once, for every project)**
+
+The quickest start: read a short passage once, and every project can use it.
+
+1. Open **Settings ▸ My Voice** and click **Record Your Voice…** (the bar also offers it while your voice isn't known yet).
+2. Click **Start Recording** and read the passage out loud in your normal voice. It takes about 20 seconds.
+3. Click **Stop and Use It**. **Play It Back** lets you hear what it kept. **Record Again…** replaces it.
+
+<img src="guide/my-voice-record.png" width="520" alt="The Record Your Voice window: a short passage to read, a level meter and timer, and Start Recording">
+
+<img src="guide/my-voice-settings.png" width="520" alt="Settings ▸ My Voice: Your voice (Recorded · 12 s, Play, Record Again), Learn my voice from, and the voice converter">
+
 **Where your voice comes from**
 
-- The app learns your voice from your own takes in the project. It uses the best-scoring take of each phrase and joins them into a 12-second sample.
-- It needs about **8 seconds** of takes. Until then, the bar says how many more seconds to record.
-- As your takes get better, use **⋯ ▸ Refresh My Voice From My Best Takes** on the Reference card.
+**Learn my voice from** in Settings picks one:
+
+| Choice | What it uses |
+|---|---|
+| **My recording (every project)** | the passage you read. Until you record it, each project's takes are used. |
+| **My best takes in each project** | the best-scoring take of each phrase, joined into a 12-second sample. It needs about **8 seconds** of takes; the bar says how many more. Good for songs, where your singing voice differs from your speaking voice. |
+
+With takes as the source, use **⋯ ▸ Refresh My Voice From My Best Takes** on the Reference card as your takes get better.
+
+**Make every line in your voice at once**
+
+Click **Make All** on the "My Voice is on" bar, or **Transport ▸ Make All in My Voice**. It makes every phrase (or script line) in your voice in the background, so each one plays at once later. The bar shows how many are done and about how long is left; **Stop** ends it, and what's made so far is kept.
+
+To get the whole project as **one audio file in your voice**, see [Exporting](#exporting).
 
 **What it does in each kind of project**
 
@@ -301,6 +324,9 @@ When the words pass, the app does what you chose in **Settings ▸ Fix loop**:
 <img src="guide/export.png" width="620" alt="The export window: format, clean-up, gaps, and markers and subtitles">
 
 - **What:** the full master, one chapter, or all chapters plus the master (script projects).
+- **Voice:** **My takes** (your recordings) or **My Voice (cloned)**: each phrase or script line in your cloned voice, from [My Voice](#my-voice-hear-it-in-your-own-voice). Any not made yet are made first; the progress and a **Stop** button show in the Takes panel. You don't need any takes for this; a script project can go straight from script to a file in your voice. The file name ends in `_myvoice`. (Song exports always use your takes.)
+
+  <img src="guide/export-voice.png" width="620" alt="The Voice choice in the export window: My takes or My Voice (cloned)">
 - **Format:** WAV 24-bit, WAV 16-bit, or AAC (.m4a).
 - **Clean-up:**
   - Trim the silence around each take.
@@ -326,7 +352,7 @@ Open **Shadow Studio ▸ Settings (⌘,)**.
 | **Audio** | microphone and speakers/headphones; "System default" follows macOS |
 | **Hands-free** | skip phrases that already have a take; read script lines aloud first; how long a silence ends a take |
 | **Fix loop** | what happens when the words pass |
-| **My Voice** | set up or remove the voice converter; shows its size and last conversion speed |
+| **My Voice** | record your voice; learn it from your recording or from each project's takes; set up or remove the voice converter |
 | **Read Aloud voice** | the Mac voice used for script projects |
 
 ---
@@ -372,4 +398,4 @@ Each project is a folder in **Documents ▸ Shadow Studio**:
 | `myvoice/` | your voice sample and the phrases made in your voice |
 | `exports/` | exported audio, markers and subtitles |
 
-The speech model (about 145 MB) and the My Voice converter (about 3.6 GB) are kept in `~/Library/Application Support/Shadow Studio/`.
+The speech model (about 145 MB), the My Voice converter (about 3.6 GB) and the voice recording from Settings (`My Voice Sample/`) are kept in `~/Library/Application Support/Shadow Studio/`.

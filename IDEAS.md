@@ -25,5 +25,6 @@ Ideas for the app. Each one is discussed before it's built. Built ideas keep the
 - Seed-VC voice conversion, your voice learned from your best takes, converted when you first play a phrase (plus the next two ahead).
 - Hands-free and Fix use it too (added the same day).
 - Script projects too: the Mac's Read Aloud line re-voiced in your voice. Made easy to find (toolbar toggle, ⌥⌘M, a status bar, Help menu) and documented in `docs/GUIDE.md`.
-- Possible later: convert the whole project in the background as an option; Apple's Personal Voice as a faster option for script lines; a short "read this" sample in Settings for projects with no takes yet; faster conversion (a Core ML / MLX port of the model, or a smaller model) since a base M1 needs about 4–5× the phrase length.
+- A recorded voice for every project (Settings ▸ My Voice ▸ Record Your Voice…), **Make All** to convert the whole project, and export in your cloned voice as one file (built the same day).
+- Possible later: Apple's Personal Voice as a faster option for script lines; faster conversion (a Core ML / MLX port of the model, or a smaller model) since a base M1 needs about 4–5× the phrase length; export songs in your voice (sung lines over the backing track).
 

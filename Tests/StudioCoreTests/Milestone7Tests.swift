@@ -122,4 +122,24 @@ struct MyVoiceStoreTests {
         #expect(file.length == 22_050)
         #expect(file.processingFormat.sampleRate == 22_050)
     }
+
+    @Test func recordedSampleNeedsEnoughVoiceAndChangesWithEachRecording() throws {
+        let dir = try folder()
+        let store = MyVoice.Store(directory: dir)
+        let short = dir.appending(path: "recording-1.wav")
+        try writeTake(short, seconds: 5)
+        #expect(try MyVoice.buildRecordedSample(from: short, store: store) == nil)
+        #expect(store.loadSample() == nil)
+        #expect(abs((MyVoice.voiceSeconds(in: short) ?? 0) - 5.1) < 0.1)
+
+        let first = dir.appending(path: "recording-2.wav"), second = dir.appending(path: "recording-3.wav")
+        try writeTake(first, seconds: 15)
+        try writeTake(second, seconds: 15)
+        let a = try #require(try MyVoice.buildRecordedSample(from: first, store: store))
+        #expect(abs(a.seconds - MyVoice.maximumSeconds) < 0.01)
+        #expect(store.loadSample()?.id == a.id)
+        let b = try #require(try MyVoice.buildRecordedSample(from: second, store: store))
+        #expect(a.id != b.id)
+        #expect(store.loadSample()?.id == b.id)
+    }
 }

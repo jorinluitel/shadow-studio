@@ -49,6 +49,12 @@ struct ShadowStudioApp: App {
                 #if os(macOS)
                 Toggle("Play Reference in My Voice", isOn: $model.useMyVoice)
                     .keyboardShortcut("m", modifiers: [.command, .option])
+                if model.myVoiceBatch != nil {
+                    Button("Stop Making All in My Voice") { model.stopMakingAllInMyVoice() }
+                } else {
+                    Button("Make All in My Voice") { model.makeAllInMyVoice() }
+                        .disabled(!model.hasSession || !model.myVoiceInstalled)
+                }
                 #endif
                 Divider()
                 Button("Next Phrase  (→)") { model.nextPhrase() }.disabled(!model.canGoNext)

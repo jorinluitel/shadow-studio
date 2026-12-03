@@ -291,6 +291,28 @@ final class StudioViewModel {
     private var myVoiceJobs: [String: Task<URL?, Never>] = [:]
     /// The phrase R was pressed on while it was still being converted.
     private var myVoicePlayWhenReady: Int?
+    /// Where your voice comes from: your recording (every project) or each project's takes.
+    var myVoiceSource: MyVoice.Source = .recorded {
+        didSet {
+            UserDefaults.standard.set(myVoiceSource.rawValue, forKey: Keys.myVoiceSource)
+            if oldValue != myVoiceSource { myVoiceProjectChanged() }
+        }
+    }
+    /// Your recording of you reading (Settings ▸ My Voice), if made.
+    private(set) var recordedVoiceSample: MyVoice.Sample? = MyVoice.recordedStore.loadSample()
+    /// Recording your voice sample now.
+    private(set) var isRecordingVoiceSample = false
+    /// What happened with the last voice-sample recording.
+    var voiceSampleMessage: (text: String, ok: Bool)?
+    private var voiceSampleURL: URL?
+    private var voiceSampleAutoStop: Task<Void, Never>?
+    /// "Make all in my voice": how far it's got.
+    private(set) var myVoiceBatch: (done: Int, total: Int, failed: Int, secondsLeft: Double?)?
+    private var myVoiceBatchTask: Task<[Int: URL]?, Never>?
+    /// Export the phrases in your voice instead of your takes.
+    var exportInMyVoice = UserDefaults.standard.bool(forKey: Keys.exportInMyVoice) {
+        didSet { UserDefaults.standard.set(exportInMyVoice, forKey: Keys.exportInMyVoice) }
+    }
 
     // MARK: Song projects (Milestone 6)
 
@@ -318,6 +340,7 @@ final class StudioViewModel {
         static let scriptWPM = "scriptWPM"
         static let matchMyPace = "matchMyPace"
         static let exportOptions = "exportOptions"
+        static let exportInMyVoice = "exportInMyVoice"
         static let markerFormats = "markerFormats"
         static let resolveSettings = "resolveSettings"
         static let inputDevice = "inputDeviceUID"
@@ -326,6 +349,7 @@ final class StudioViewModel {
         static let handsFreeReadAloud = "handsFreeReadAloud"
         static let handsFreeSkipRecorded = "handsFreeSkipRecorded"
         static let useMyVoice = "useMyVoice"
+        static let myVoiceSource = "myVoiceSource"
     }
 
     /// Exports trim the silence around each take unless you switch it off.
@@ -347,6 +371,9 @@ final class StudioViewModel {
     init() {
         speechModel = TranscriptionService.shared.isModelDownloaded ? .loading : .notDownloaded
         useMyVoice = UserDefaults.standard.bool(forKey: Keys.useMyVoice)
+        if let raw = UserDefaults.standard.string(forKey: Keys.myVoiceSource), let source = MyVoice.Source(rawValue: raw) {
+            myVoiceSource = source
+        }
         if UserDefaults.standard.object(forKey: Keys.autoAdvance) != nil {
             autoAdvance = UserDefaults.standard.bool(forKey: Keys.autoAdvance)
         }
@@ -746,13 +773,10 @@ final class StudioViewModel {
     func speakCurrentLine() {
         guard let clip = activeClip, !clip.transcriptText.isEmpty else { return }
         stopPlayback()
-        let words = clip.words.map(\.word).joined(separator: " ")
         let index = activeIndex
-        // Match the karaoke pace roughly: the voice's normal rate is ≈ 180 WPM.
-        let speed = Float(scriptPace(for: clip) / 180).clamped(0.6, 1.3)
         isPreparingSpeech = true
         speechTask = Task {
-            let line = await speaker.render(words, speed: speed)
+            let line = await renderScriptLine(clip)
             guard !Task.isCancelled, activeIndex == index else { return }
             // "My voice": the Mac's reading, re-voiced in your voice (same length, so the karaoke timings hold).
             var mine: URL?
@@ -1992,6 +2016,7 @@ final class StudioViewModel {
             let wanted = Set(ch.clipIndices)
             return (s.clips.filter { wanted.contains($0.index) }, ch.fileStem, ch.title ?? "Chapter \(ch.index + 1)")
         } + [(clips: s.clips, stem: "\(s.name)_master_\(Self.timestamp())", label: "Full master")]
+        let inMyVoice = exportInMyVoice
         stopAll()
         isExporting = true
         exportProgress = 0
@@ -2000,6 +2025,13 @@ final class StudioViewModel {
         let formats = markerFormats, resolve = resolveSettings
         Task {
             defer { isExporting = false }
+            var jobs = jobs
+            if inMyVoice {
+                // Every phrase in your voice first (once), then each file from those.
+                guard let all = await myVoiceExportClips(s.clips) else { return }
+                let byIndex = Dictionary(uniqueKeysWithValues: all.map { ($0.index, $0) })
+                jobs = jobs.map { job in (job.clips.compactMap { byIndex[$0.index] }, job.stem + "_myvoice", job.label + " · in my voice") }
+            }
             var written = 0
             for (n, job) in jobs.enumerated() where job.clips.contains(where: { $0.selectedTakeURL != nil }) {
                 do {
@@ -2022,13 +2054,20 @@ final class StudioViewModel {
     private func export(clips: [PhraseClip], fileStem: String, label: String) {
         guard let s = session, !isExporting else { return }
         stopAll()
-        let url = s.exportsDirectory.appending(path: "\(fileStem).wav")
+        let inMyVoice = exportInMyVoice
+        let url = s.exportsDirectory.appending(path: "\(fileStem)\(inMyVoice ? "_myvoice" : "").wav")
+        let label = inMyVoice ? label + " · in my voice" : label
         isExporting = true
         exportProgress = 0
         let options = exportOptions
         let formats = markerFormats, resolve = resolveSettings
         Task {
             defer { isExporting = false }
+            var clips = clips
+            if inMyVoice {
+                guard let mine = await myVoiceExportClips(clips) else { return }
+                clips = mine
+            }
             do {
                 let job = AudioExportService().exportMaster(clips: clips, to: url, options: options)
                 for await p in job.progress { exportProgress = p }
@@ -2405,7 +2444,19 @@ extension StudioViewModel {
         myVoicePlayWhenReady = nil
         myVoiceError = nil
         myVoiceShortBy = nil
-        myVoiceSample = session.flatMap { MyVoice.Store(project: $0).loadSample() }
+        myVoiceBatchTask?.cancel()
+        myVoiceBatchTask = nil
+        myVoiceBatch = nil
+        myVoiceSample = session == nil ? nil : (usesRecordedVoice ? recordedVoiceSample : session.flatMap { MyVoice.Store(project: $0).loadSample() })
+    }
+
+    /// Your recording is the voice in use (chosen, and made).
+    var usesRecordedVoice: Bool { myVoiceSource == .recorded && recordedVoiceSample != nil }
+
+    /// The voice file the converter copies.
+    var myVoiceVoiceURL: URL? {
+        if usesRecordedVoice { return MyVoice.recordedStore.sampleURL }
+        return session.map { MyVoice.Store(project: $0).sampleURL }
     }
 
     /// Makes (or remakes, with `force`) your voice sample from your best takes.
@@ -2413,6 +2464,11 @@ extension StudioViewModel {
     @discardableResult
     func buildMyVoiceSample(force: Bool = false) async -> Bool {
         guard let s = session else { return false }
+        if usesRecordedVoice, let recorded = recordedVoiceSample {
+            myVoiceShortBy = nil
+            myVoiceSample = recorded
+            return true
+        }
         if myVoiceSample != nil, !force { return true }
         let store = MyVoice.Store(project: s)
         let candidates = MyVoice.candidates(from: s.clips)
@@ -2514,10 +2570,10 @@ extension StudioViewModel {
 
     /// Runs one conversion through the helper (shared when asked twice).
     private func convertMyVoice(source: URL, out: URL, mode: MyVoice.Mode, semitones: Int, index: Int, length: Double) async -> URL? {
-        guard let s = session else { return nil }
+        guard session != nil else { return nil }
         if FileManager.default.fileExists(atPath: out.path) { return out }
         if let job = myVoiceJobs[out.path] { return await job.value }
-        let voice = MyVoice.Store(project: s).sampleURL
+        guard let voice = myVoiceVoiceURL else { return nil }
         let server = Self.myVoiceResource("server.py")
         let job = Task<URL?, Never> { [weak self] in
             await MainActor.run { _ = self?.myVoiceConverting.insert(index) }
@@ -2575,13 +2631,185 @@ extension StudioViewModel {
     private func prefetchMyVoiceLines(after index: Int) {
         let next = clips.filter { $0.index == index + 1 || $0.index == index + 2 }.sorted { $0.index < $1.index }
         for clip in next where !clip.transcriptText.isEmpty {
-            let words = clip.words.map(\.word).joined(separator: " ")
-            let speed = Float(scriptPace(for: clip) / 180).clamped(0.6, 1.3)
             Task {
-                guard let line = await speaker.render(words, speed: speed), useMyVoice else { return }
+                guard let line = await renderScriptLine(clip), useMyVoice else { return }
                 _ = await myVoiceLine(line, index: clip.index)
             }
         }
+    }
+
+    /// The Mac voice's reading of a script line, exactly as R plays it (so
+    /// lines made ahead or by "make all" are the ones R finds).
+    func renderScriptLine(_ clip: PhraseClip) async -> LineSpeaker.SpokenLine? {
+        guard !clip.transcriptText.isEmpty else { return nil }
+        let words = clip.words.map(\.word).joined(separator: " ")
+        // Match the karaoke pace roughly: the voice's normal rate is ≈ 180 WPM.
+        let speed = Float(scriptPace(for: clip) / 180).clamped(0.6, 1.3)
+        return await speaker.render(words, speed: speed)
+    }
+
+    // MARK: Make all in my voice
+
+    /// Makes every phrase (or script line) of the project in your voice, in
+    /// order, in the background. Ones already made are skipped quickly.
+    func makeAllInMyVoice() {
+        guard myVoiceBatchTask == nil else { return }
+        let list = clips
+        myVoiceBatchTask = Task { await makeInMyVoice(list) }
+    }
+
+    func stopMakingAllInMyVoice() {
+        myVoiceBatchTask?.cancel()
+        myVoiceBatchTask = nil
+        myVoiceBatch = nil
+    }
+
+    /// Makes these phrases in your voice, one by one. Returns phrase index →
+    /// file for the ones made, or nil when it couldn't start or was stopped.
+    private func makeInMyVoice(_ list: [PhraseClip]) async -> [Int: URL]? {
+        defer { myVoiceBatchTask = nil }
+        guard myVoiceInstalled else {
+            alertMessage = "“My voice” needs the voice converter. Set it up in Settings ▸ My Voice."
+            return nil
+        }
+        guard await buildMyVoiceSample() else {
+            alertMessage = "There isn't enough of your voice yet. Record your voice in Settings ▸ My Voice (about 20 seconds of reading), or record about \(Int((myVoiceShortBy ?? MyVoice.minimumSeconds).rounded(.up))) s more of takes in this project."
+            return nil
+        }
+        let script = isScriptProject
+        let todo = list.filter { script ? !$0.transcriptText.isEmpty : $0.referenceClipURL != nil }.sorted { $0.index < $1.index }
+        let length: (PhraseClip) -> Double = { [unowned self] c in script ? estimatedDuration(of: c) : c.duration }
+        func secondsLeft(after i: Int) -> Double {
+            let rate = myVoiceLastTiming.map { $0.seconds / max(0.5, $0.length) } ?? 4.5
+            return todo[(i + 1)...].filter { script || myVoiceURL(for: $0) == nil }.reduce(0) { $0 + length($1) * rate }
+        }
+        myVoiceBatch = (0, todo.count, 0, todo.isEmpty ? nil : secondsLeft(after: -1))
+        var made: [Int: URL] = [:]
+        var lastError: String?
+        for (i, clip) in todo.enumerated() {
+            if Task.isCancelled { break }
+            var url: URL?
+            if script {
+                if let line = await renderScriptLine(clip) { url = await myVoiceLine(line, index: clip.index) }
+            } else {
+                url = myVoiceURL(for: clip)
+                if url == nil { url = await convertForMyVoice(clip) }
+            }
+            if Task.isCancelled { break }
+            if let url { made[clip.index] = url } else { lastError = myVoiceError }
+            myVoiceBatch = (i + 1, todo.count, (myVoiceBatch?.failed ?? 0) + (url == nil ? 1 : 0), secondsLeft(after: i))
+        }
+        let failed = myVoiceBatch?.failed ?? 0
+        myVoiceBatch = nil
+        if Task.isCancelled { return nil }
+        if failed > 0 {
+            alertMessage = "\(failed) of \(todo.count) \(script ? "lines" : "phrases") couldn't be made in your voice\(lastError.map { ": \($0)" } ?? ".")"
+        }
+        return made
+    }
+
+    /// The phrases for an export in your voice: each phrase's "take" is the
+    /// one made in your voice (made first when missing).
+    func myVoiceExportClips(_ list: [PhraseClip]) async -> [PhraseClip]? {
+        let task = Task { await makeInMyVoice(list) }
+        myVoiceBatchTask = task
+        guard let made = await task.value else { return nil }
+        return list.map { clip in
+            var c = clip
+            if let url = made[clip.index] {
+                c.userTakes = [url]
+                c.selectedTakeIndex = 0
+            } else {
+                c.userTakes = []
+                c.selectedTakeIndex = nil
+            }
+            return c
+        }
+    }
+
+    // MARK: Recording your voice sample
+
+    /// Starts recording you reading, for the voice sample every project can use.
+    func startVoiceSampleRecording() {
+        guard !isRecordingVoiceSample else { return }
+        stopAll()
+        let store = MyVoice.recordedStore
+        do {
+            try FileManager.default.createDirectory(at: store.directory, withIntermediateDirectories: true)
+        } catch {
+            voiceSampleMessage = ("Couldn't make the folder: \(error.localizedDescription)", false)
+            return
+        }
+        let url = store.directory.appending(path: "recording-\(Self.timestamp()).wav")
+        voiceSampleURL = url
+        voiceSampleMessage = nil
+        isRecordingVoiceSample = true
+        Task {
+            do {
+                try await audio.startRecording(to: url)
+            } catch {
+                isRecordingVoiceSample = false
+                voiceSampleMessage = ("The microphone didn't start: \(error.localizedDescription)", false)
+                return
+            }
+            guard isRecordingVoiceSample else { audio.stopRecording(); return }
+            voiceSampleAutoStop = Task {
+                try? await Task.sleep(for: .seconds(40))
+                if !Task.isCancelled, isRecordingVoiceSample { finishVoiceSampleRecording() }
+            }
+        }
+    }
+
+    /// Stops recording and makes the sample (when there's enough voice).
+    func finishVoiceSampleRecording() {
+        guard isRecordingVoiceSample, let url = voiceSampleURL else { return }
+        voiceSampleAutoStop?.cancel()
+        audio.stopRecording()
+        isRecordingVoiceSample = false
+        let store = MyVoice.recordedStore
+        Task {
+            let result = await Task.detached { () -> (MyVoice.Sample?, Double?) in
+                let sample = try? MyVoice.buildRecordedSample(from: url, store: store)
+                return (sample, MyVoice.voiceSeconds(in: url))
+            }.value
+            guard let sample = result.0 else {
+                try? FileManager.default.removeItem(at: url)
+                let got = Int((result.1 ?? 0).rounded())
+                voiceSampleMessage = ("Only \(got) s of your voice was heard. Read for at least 15 seconds and try again.", false)
+                return
+            }
+            // Keep only this recording.
+            let files = (try? FileManager.default.contentsOfDirectory(at: store.directory, includingPropertiesForKeys: nil)) ?? []
+            for f in files where f.lastPathComponent.hasPrefix("recording-") && f != url { try? FileManager.default.removeItem(at: f) }
+            recordedVoiceSample = sample
+            voiceSampleMessage = ("Got \(Int(sample.seconds.rounded())) s of your voice. Every project can use it now.", true)
+            if myVoiceSource == .recorded {
+                if let s = session { MyVoice.Store(project: s).removeConverted(except: sample) }
+                myVoiceProjectChanged()
+            }
+        }
+    }
+
+    func cancelVoiceSampleRecording() {
+        guard isRecordingVoiceSample else { return }
+        voiceSampleAutoStop?.cancel()
+        audio.stopRecording()
+        isRecordingVoiceSample = false
+        if let url = voiceSampleURL { try? FileManager.default.removeItem(at: url) }
+    }
+
+    /// Plays the voice sample in use.
+    func playVoiceSample() {
+        guard let url = myVoiceVoiceURL, FileManager.default.fileExists(atPath: url.path) else { return }
+        stopAll()
+        try? audio.play(url: url)
+    }
+
+    func deleteRecordedVoiceSample() {
+        try? FileManager.default.removeItem(at: MyVoice.recordedStore.directory)
+        recordedVoiceSample = nil
+        voiceSampleMessage = nil
+        myVoiceProjectChanged()
     }
 
     func playConverted(_ url: URL, clip: PhraseClip) {

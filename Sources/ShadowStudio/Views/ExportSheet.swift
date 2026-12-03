@@ -14,6 +14,22 @@ struct ExportSheet: View {
     private var standard: some View {
         VStack(spacing: 0) {
             Form {
+                #if os(macOS)
+                Section("Voice") {
+                    Picker("Voice", selection: $model.exportInMyVoice) {
+                        Text("My takes").tag(false)
+                        Text("My Voice (cloned)").tag(true)
+                    }
+                    .pickerStyle(.segmented)
+                    .disabled(!model.myVoiceInstalled)
+                    .onAppear { if !model.myVoiceInstalled { model.exportInMyVoice = false } }
+                    Text(model.exportInMyVoice
+                         ? "Each \(model.isScriptProject ? "line" : "phrase") in your voice, made by My Voice\(model.usesRecordedVoice ? " from your recording" : " from your best takes"). Any not made yet are made first, which can take a while; the progress shows in the Takes panel. Files end in _myvoice."
+                         : (model.myVoiceInstalled ? "Your own recorded takes (the starred one of each phrase)." : "Your own recorded takes. To export in your cloned voice, set up My Voice in Settings."))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                #endif
                 Section("Audio file") {
                     Picker("Format", selection: $model.exportOptions.fileFormat) {
                         ForEach(AudioExportService.FileFormat.allCases) { Text($0.label).tag($0) }
@@ -112,6 +128,7 @@ struct ExportSheet: View {
     private var chapterHasTakes: Bool {
         guard let ch = model.chapters.first(where: { $0.index == chapterChoice }) else { return false }
         let all = model.clips
+        if model.exportInMyVoice { return !ch.clipIndices.isEmpty }
         return ch.clipIndices.contains { all.indices.contains($0) && all[$0].selectedTakeURL != nil }
     }
 
@@ -137,14 +154,14 @@ struct ExportSheet: View {
                     model.exportAllChapters()
                     model.isShowingExport = false
                 }
-                .disabled(model.completedCount == 0)
+                .disabled(model.completedCount == 0 && !model.exportInMyVoice)
             }
             Button("Export Full Master") {
                 model.exportMaster()
                 model.isShowingExport = false
             }
             .keyboardShortcut(.defaultAction)
-            .disabled(model.completedCount == 0)
+            .disabled(model.completedCount == 0 && !model.exportInMyVoice)
         }
         .fixedSize(horizontal: false, vertical: true)
         .lineLimit(1)

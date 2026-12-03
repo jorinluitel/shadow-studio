@@ -110,6 +110,35 @@ public enum MyVoice {
         return Sample(id: sampleID(for: used), takes: used, seconds: seconds, createdAt: Date())
     }
 
+    /// Where your voice comes from.
+    public enum Source: String, CaseIterable, Sendable {
+        /// A short recording of you reading (Settings ▸ My Voice), used by every project.
+        case recorded
+        /// Your best takes in each project.
+        case projectTakes
+    }
+
+    /// The recording of you reading, shared by every project.
+    public static var recordedStore: Store {
+        Store(directory: URL.applicationSupportDirectory.appending(path: "Shadow Studio/My Voice Sample", directoryHint: .isDirectory))
+    }
+
+    /// Makes a sample from one recording of you reading: silence at the ends
+    /// trimmed, up to `maximumSeconds`. Nil when there's less than
+    /// `minimumSeconds` of voice. The id changes with the recording's name,
+    /// so phrases made from an earlier recording are remade.
+    public static func buildRecordedSample(from recording: URL, store: Store) throws -> Sample? {
+        guard let sample = try buildSample(from: [Candidate(url: recording, score: nil, phraseIndex: 0)], to: store.sampleURL) else { return nil }
+        try store.save(sample)
+        return sample
+    }
+
+    /// Seconds of voice in a recording (silence at the ends trimmed).
+    public static func voiceSeconds(in url: URL) -> Double? {
+        guard let (x, _) = try? TakePatcher.loadMono(url, sampleRate: sampleRate) else { return nil }
+        return Double(TakePatcher.trimToSpeech(x, sampleRate: sampleRate, padding: 0.05).count) / sampleRate
+    }
+
     /// A short stable id for a list of take names (FNV-1a).
     public static func sampleID(for takes: [String]) -> String {
         var h: UInt64 = 0xcbf2_9ce4_8422_2325

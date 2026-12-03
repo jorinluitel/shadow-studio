@@ -75,7 +75,15 @@ struct TakesInspector: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
 
-            if model.isExporting {
+            if model.isExporting, let b = model.myVoiceBatch {
+                ProgressView(value: Double(b.done), total: Double(max(1, b.total))) {
+                    Text("Making \(b.done) / \(b.total) in your voice…")
+                } currentValueLabel: {
+                    if let left = b.secondsLeft, left >= 1 { Text(MyVoiceBar.left(left)) }
+                }
+                Button("Stop") { model.stopMakingAllInMyVoice() }
+                    .controlSize(.small)
+            } else if model.isExporting {
                 ProgressView(value: model.exportProgress) {
                     Text("Exporting…")
                 }

@@ -20,18 +20,27 @@ struct MyVoiceSwitch: View {
             .help("“My voice” plays the reference re-voiced in your voice: same words, timing and melody. Made from your best takes, on this Mac.")
             if model.useMyVoice, model.myVoiceInstalled {
                 Menu {
-                    if let s = model.myVoiceSample {
-                        Text("Made from \(s.takes.count) of your takes (\(Int(s.seconds.rounded())) s)")
+                    if model.usesRecordedVoice {
+                        Text("Using your recorded voice (\(Int((model.recordedVoiceSample?.seconds ?? 0).rounded())) s)")
+                    } else {
+                        if let s = model.myVoiceSample {
+                            Text("Made from \(s.takes.count) of your takes (\(Int(s.seconds.rounded())) s)")
+                        }
+                        Button("Refresh My Voice From My Best Takes") {
+                            Task { await model.buildMyVoiceSample(force: true) }
+                        }
                     }
-                    Button("Refresh My Voice From My Best Takes") {
-                        Task { await model.buildMyVoiceSample(force: true) }
-                    }
-                    if let s = model.session {
+                    Button("Play My Voice Sample") { model.playVoiceSample() }
+                        .disabled(model.myVoiceSample == nil)
+                    if let url = model.myVoiceVoiceURL {
                         Button("Show My Voice Sample in Finder") {
-                            NSWorkspace.shared.activateFileViewerSelecting([MyVoice.Store(project: s).sampleURL])
+                            NSWorkspace.shared.activateFileViewerSelecting([url])
                         }
                         .disabled(model.myVoiceSample == nil)
                     }
+                    Divider()
+                    Button("Make All in My Voice") { model.makeAllInMyVoice() }
+                        .disabled(model.myVoiceBatch != nil)
                 } label: {
                     Image(systemName: "ellipsis.circle")
                 }
@@ -47,6 +56,7 @@ struct MyVoiceSwitch: View {
 struct MyVoiceStatus: View {
     @Bindable var model: StudioViewModel
     let clip: PhraseClip
+    @State private var recording = false
 
     var body: some View {
         if !model.myVoiceInstalled {
@@ -60,9 +70,14 @@ struct MyVoiceStatus: View {
             .font(.caption)
             .foregroundStyle(.secondary)
         } else if let short = model.myVoiceShortBy {
-            Text("Record about \(Int(short.rounded(.up))) s more of takes first")
-                .font(.caption)
-                .foregroundStyle(.orange)
+            HStack(spacing: 6) {
+                Button("Record Your Voice…") { recording = true }
+                    .controlSize(.small)
+                Text("or about \(Int(short.rounded(.up))) s more takes")
+                    .foregroundStyle(.orange)
+            }
+            .font(.caption)
+            .sheet(isPresented: $recording) { VoiceSampleRecorder(model: model) }
         } else if let error = model.myVoiceError {
             Label(error, systemImage: "exclamationmark.triangle")
                 .font(.caption)
@@ -99,8 +114,24 @@ struct MyVoiceBar: View {
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
             Spacer(minLength: 8)
-            MyVoiceStatus(model: model, clip: clip)
-                .lineLimit(1)
+            if let b = model.myVoiceBatch {
+                ProgressView(value: Double(b.done), total: Double(max(1, b.total)))
+                    .frame(width: 90)
+                Text("Making all: \(b.done) / \(b.total)" + (b.secondsLeft.flatMap { $0 >= 1 ? " · " + Self.left($0) : nil } ?? ""))
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                Button("Stop") { model.stopMakingAllInMyVoice() }
+                    .controlSize(.small)
+            } else {
+                MyVoiceStatus(model: model, clip: clip)
+                    .lineLimit(1)
+                if model.myVoiceInstalled {
+                    Button("Make All") { model.makeAllInMyVoice() }
+                        .controlSize(.small)
+                        .help("Make every \(model.isScriptProject ? "line" : "phrase") in your voice now, in the background, so each plays at once and the project can be exported in your voice.")
+                }
+            }
             Button("Turn Off") { model.useMyVoice = false }
                 .controlSize(.small)
                 .help("Go back to the original voice (⌥⌘M)")
@@ -109,16 +140,104 @@ struct MyVoiceBar: View {
         .padding(.vertical, 7)
         .background(Color.accentColor.opacity(0.10), in: RoundedRectangle(cornerRadius: 8))
     }
+
+    static func left(_ seconds: Double) -> String {
+        seconds < 90 ? "about \(Int(seconds.rounded())) s left" : "about \(Int((seconds / 60).rounded())) min left"
+    }
+}
+
+/// Records you reading a short passage: the voice every project can use.
+struct VoiceSampleRecorder: View {
+    @Bindable var model: StudioViewModel
+    @Environment(\.dismiss) private var dismiss
+
+    static let passage = "Good morning. Today I'm reading a few lines so this app can learn my voice. I speak at my normal pace, not too fast and not too slow. Some days are bright and busy; others are quiet and grey. Either way, a cup of tea, a short walk and a good book usually make things better. Thank you for listening."
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Record Your Voice").font(.title2.weight(.semibold))
+            Text("Read this out loud in your normal speaking voice. It takes about 20 seconds. A quiet room and your usual microphone work best.")
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Text(Self.passage)
+                .font(.title3)
+                .lineSpacing(4)
+                .padding(16)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 10))
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 12) {
+                Image(systemName: model.isRecordingVoiceSample ? "mic.fill" : "mic")
+                    .foregroundStyle(model.isRecordingVoiceSample ? .red : .secondary)
+                LevelMeterView(level: model.audio.inputLevel, peak: model.audio.inputPeak, active: model.isRecordingVoiceSample)
+                    .frame(height: 12)
+                Text(String(format: "%.0f s", model.isRecordingVoiceSample ? model.audio.recordedDuration : 0))
+                    .monospacedDigit()
+                    .frame(width: 40, alignment: .trailing)
+            }
+            if let m = model.voiceSampleMessage {
+                Label(m.text, systemImage: m.ok ? "checkmark.circle.fill" : "exclamationmark.triangle")
+                    .foregroundStyle(m.ok ? .green : .orange)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            HStack {
+                Button(model.isRecordingVoiceSample ? "Cancel" : "Close", role: .cancel) {
+                    model.cancelVoiceSampleRecording()
+                    dismiss()
+                }
+                .keyboardShortcut(.cancelAction)
+                Spacer()
+                if model.recordedVoiceSample != nil, !model.isRecordingVoiceSample {
+                    Button("Play It Back") { model.playVoiceSample() }
+                }
+                if model.isRecordingVoiceSample {
+                    Button("Stop and Use It") { model.finishVoiceSampleRecording() }
+                        .keyboardShortcut(.defaultAction)
+                } else {
+                    Button(model.recordedVoiceSample == nil ? "Start Recording" : "Record Again") { model.startVoiceSampleRecording() }
+                        .keyboardShortcut(.defaultAction)
+                }
+            }
+        }
+        .padding(24)
+        .frame(width: 520)
+        .onAppear { model.voiceSampleMessage = nil }
+        .onDisappear { model.cancelVoiceSampleRecording() }
+    }
 }
 
 /// Settings ▸ My Voice.
 struct MyVoiceSettingsSection: View {
     @Bindable var model: StudioViewModel
     @State private var confirmRemove = false
+    @State private var recording = false
 
     var body: some View {
         Section("My Voice") {
-            Text("Hear each reference phrase in your own voice, with the speaker's timing and melody, so you can copy the delivery without the difference in voice. Your voice is learned from your best takes in each project. Everything runs on this Mac.")
+            Text("Hear each reference phrase, or each script line, in your own voice, with the same timing and melody, so you can copy the delivery without the difference in voice. Everything runs on this Mac.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            LabeledContent("Your voice") {
+                HStack {
+                    if let s = model.recordedVoiceSample {
+                        Text("Recorded · \(Int(s.seconds.rounded())) s").foregroundStyle(.secondary)
+                        Button("Play") { model.playVoiceSample() }
+                            .disabled(!model.usesRecordedVoice)
+                        Button("Record Again…") { recording = true }
+                    } else {
+                        Button("Record Your Voice…") { recording = true }
+                    }
+                }
+            }
+            Picker("Learn my voice from", selection: $model.myVoiceSource) {
+                Text("My recording (every project)").tag(MyVoice.Source.recorded)
+                Text("My best takes in each project").tag(MyVoice.Source.projectTakes)
+            }
+            Text(model.myVoiceSource == .recorded
+                 ? (model.recordedVoiceSample == nil
+                    ? "Record about 20 seconds of you reading, once, and every project can use it. Until then, your best takes in each project are used."
+                    : "Every project uses your recording.")
+                 : "Each project learns your voice from your best takes there (about 8 seconds needed). Good for singing, where your sung voice differs from your speaking voice.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
             if let step = model.myVoiceSetupStep {
@@ -157,6 +276,7 @@ struct MyVoiceSettingsSection: View {
             }
         }
         .onAppear { if model.myVoiceInstalled { model.refreshMyVoiceDiskSize() } }
+        .sheet(isPresented: $recording) { VoiceSampleRecorder(model: model) }
         .confirmationDialog("Remove the voice converter?", isPresented: $confirmRemove) {
             Button("Remove", role: .destructive) { model.removeMyVoice() }
         } message: {
