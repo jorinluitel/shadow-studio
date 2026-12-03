@@ -333,6 +333,8 @@ When the words pass, the app does what you chose in **When the words pass** on t
 
 The take editor shows the reference phrase above your take, on the same time scale, so you can see where they differ.
 
+![The take editor: the reference above, your take below on the same time scale. Your voice is 5.53 s, the reference's 7.10 s](guide/take-editor.png)
+
 - **Select:** drag across your take. Click to set where Play starts. **Select All (⌘A)**.
 - **Play (Space)** plays the selection, or the whole take. Tick **Loop** to repeat the selection.
 - **Zoom:** the slider, or **⌘−** and **⌘=**. Scroll sideways when zoomed in.
@@ -340,6 +342,8 @@ The take editor shows the reference phrase above your take, on the same time sca
 - **Fade In / Fade Out** across the selection, or the first or last half second.
 - **Volume:** +6 to −6 dB on the selection or the whole take. A raise stops before it would distort, and says so.
 - **Match Reference Length** stretches or squeezes your voice (first sound to last) to the reference's length **without changing its pitch**. The quiet before and after stays as it is. In song projects the take is also moved so your voice starts where the singer's does.
+
+  ![After Match Reference Length: your voice is stretched to the reference's length, pitch unchanged, and the take lines up with the reference](guide/take-editor-matched.png)
 - **Undo / Redo (⌘Z / ⇧⌘Z)** go back through every edit, named ("Undo Fade Out").
 - **Save (⌘S)** writes the take and checks it again. The first time a take is saved, the recording is kept in `takes/originals/`; **Revert to Recording** brings it back (and can be undone too). **Cancel** asks before throwing edits away.
 
