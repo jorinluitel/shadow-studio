@@ -1,26 +1,26 @@
-# Shadow Studio — ideas to discuss later
+# Shadow Studio — ideas
 
-Parked ideas. Nothing here is built yet; each gets discussed before it's built.
+Ideas for the app. Each one is discussed before it's built. Built ideas keep the decisions taken and a list of possible next steps. Every built feature is described in the [guide](docs/GUIDE.md).
 
-## Hands-free recording mode — built (Milestone 4)
+## Hands-free recording mode — built
 *Parked 2026-12-02, built 2026-12-03.* Decisions taken for the open questions:
 - A take ends after **1.2 s** of quiet (slider 0.6–3 s, in the hands-free bar and Settings).
 - Speakers are fine: recording only starts after the cue ends (plus a short beat), and speech is judged against the room's own noise. Headphones still give cleaner takes.
 - Pause/stop: **Space** pauses or continues, **Esc** stops, plus on-screen buttons. Moving to another phrase by hand pauses it.
 - A take with no speech is thrown away; after 8 s of nothing, hands-free pauses itself.
 
-## Pitch views and fix loop — built (Milestone 5)
+## Pitch views and Fix loop — built
 *Agreed and built 2026-12-03.*
 - Six pitch views with a remembered switcher; Melody lane is the default.
 - The fix loop's after-pass choice defaults to Practice only (nothing saved, no prompt).
 - Possible later: ⌘-click a stretch of the **reference** waveform to loop it, not just words; a "hardest words" list across the project; fix loop inside hands-free.
 
-## Song projects (singing) — built (Milestone 6)
+## Song projects (singing) — built
 *Agreed and built 2026-12-03.*
 - Phrases cut at the vocal's breaths; pasted lyrics matched to them. While recording you hear the backing plus a quiet guide singer. Any octave counts. Export = your vocal alone + your vocal over the backing.
 - Possible later: built-in vocal separation (one mixed song in, stems out); a latency calibration (a click you sing back) so timing and export placement are exact on every interface; Fix loop for singing (loop the off notes); hands-free singing through the whole song; slow-down practice for fast runs; harmony parts (score against a second line); vibrato and pitch-stability notes.
 
-## Reference in my voice — built (Milestone 7)
+## My Voice (the reference in your own voice) — built
 *Agreed and built 2026-12-03.*
 - Seed-VC voice conversion, your voice learned from your best takes, converted when you first play a phrase (plus the next two ahead).
 - Hands-free and Fix use it too (added the same day).
