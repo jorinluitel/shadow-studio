@@ -218,7 +218,11 @@ The middle of the window shows the current phrase:
 
 Pasted lyrics are optional either way.
 
-<img src="guide/new-song-full.png" width="520" alt="New Song Project with Full song (singer + music) chosen: choose the song, and the Mac separates the singer from the music">
+<img src="guide/new-song-full.png" width="520" alt="New Song Project with Full song (singer + music) chosen and a song picked; the title fills in from the file name">
+
+After **Create Song Project**, the progress shows while the Mac separates the singer from the music, then while it cuts the phrases. **Cancel** stops it and makes no project.
+
+![Separating the singer from the music: a progress bar at 28% with a Cancel button](guide/song-separating.png)
 
 The splitter is listed in **Settings ▸ Song splitter**, with its size and **Remove…**:
 

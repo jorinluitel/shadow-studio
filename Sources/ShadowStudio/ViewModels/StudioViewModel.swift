@@ -2269,6 +2269,11 @@ extension StudioViewModel {
                 generateScripts()
             } catch is CancellationError {
                 try? FileManager.default.removeItem(at: directory)
+            } catch StudioAudioError.noSpeechFound {
+                try? FileManager.default.removeItem(at: directory)
+                alertMessage = fullSong != nil
+                    ? "No singer was found in this song after separating it. If it's an instrumental, there's nothing to sing along to; a song project needs a singer."
+                    : "No singing was found in the vocal track. Choose the track with the singer alone on it."
             } catch {
                 try? FileManager.default.removeItem(at: directory)
                 alertMessage = error.localizedDescription
