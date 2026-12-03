@@ -150,22 +150,23 @@ struct MyVoiceBar: View {
 struct VoiceSampleRecorder: View {
     @Bindable var model: StudioViewModel
     @Environment(\.dismiss) private var dismiss
+    @AppStorage("voiceSamplePace") private var pace: Teleprompter.Pace = .normal
+    @State private var startedAt: Date?
 
     static let passage = "Good morning. Today I'm reading a few lines so this app can learn my voice. I speak at my normal pace, not too fast and not too slow. Some days are bright and busy; others are quiet and grey. Either way, a cup of tea, a short walk and a good book usually make things better. Thank you for listening."
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text("Record Your Voice").font(.title2.weight(.semibold))
-            Text("Read this out loud in your normal speaking voice. It takes about 20 seconds. A quiet room and your usual microphone work best.")
+            Text("Read this out loud in your normal speaking voice, about 25 seconds. When you start recording, the text scrolls like a teleprompter: read the bright words as they come. A quiet room and your usual microphone work best.")
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-            Text(Self.passage)
-                .font(.title3)
-                .lineSpacing(4)
-                .padding(16)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 10))
-                .fixedSize(horizontal: false, vertical: true)
+            Teleprompter(passage: Self.passage, startedAt: startedAt, wordsPerSecond: pace.wordsPerSecond)
+            Picker("Scroll speed", selection: $pace) {
+                ForEach(Teleprompter.Pace.allCases, id: \.self) { Text($0.title).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .frame(maxWidth: 320)
             HStack(spacing: 12) {
                 Image(systemName: model.isRecordingVoiceSample ? "mic.fill" : "mic")
                     .foregroundStyle(model.isRecordingVoiceSample ? .red : .secondary)
@@ -183,17 +184,24 @@ struct VoiceSampleRecorder: View {
             HStack {
                 Button(model.isRecordingVoiceSample ? "Cancel" : "Close", role: .cancel) {
                     model.cancelVoiceSampleRecording()
+                    model.discardPendingVoiceRecording()
                     dismiss()
                 }
                 .keyboardShortcut(.cancelAction)
+                .help("Closes without changing the voice in use")
                 Spacer()
-                if model.recordedVoiceSample != nil, !model.isRecordingVoiceSample {
-                    Button("Play It Back") { model.playVoiceSample() }
-                }
                 if model.isRecordingVoiceSample {
-                    Button("Stop and Use It") { model.finishVoiceSampleRecording() }
+                    Button("Stop") { model.finishVoiceSampleRecording() }
+                        .keyboardShortcut(.defaultAction)
+                } else if model.pendingVoiceRecording != nil {
+                    Button("Play It Back") { model.playVoiceSample() }
+                    Button("Record Again") { model.startVoiceSampleRecording() }
+                    Button("Use This Recording") { model.useVoiceSampleRecording() }
                         .keyboardShortcut(.defaultAction)
                 } else {
+                    if model.recordedVoiceSample != nil {
+                        Button("Play Current Voice") { model.playVoiceSample() }
+                    }
                     Button(model.recordedVoiceSample == nil ? "Start Recording" : "Record Again") { model.startVoiceSampleRecording() }
                         .keyboardShortcut(.defaultAction)
                 }
@@ -203,8 +211,12 @@ struct VoiceSampleRecorder: View {
         .frame(width: 520)
         // Opened from the one-line My Voice bar too: don't inherit its line limit.
         .lineLimit(nil)
+        .onChange(of: model.isRecordingVoiceSample) { _, recording in startedAt = recording ? Date() : nil }
         .onAppear { model.voiceSampleMessage = nil }
-        .onDisappear { model.cancelVoiceSampleRecording() }
+        .onDisappear {
+            model.cancelVoiceSampleRecording()
+            model.discardPendingVoiceRecording()
+        }
     }
 }
 
@@ -237,7 +249,7 @@ struct MyVoiceSettingsSection: View {
             }
             Text(model.myVoiceSource == .recorded
                  ? (model.recordedVoiceSample == nil
-                    ? "Record about 20 seconds of you reading, once, and every project can use it. Until then, your best takes in each project are used."
+                    ? "Record about 25 seconds of you reading, once, and every project can use it. Until then, your best takes in each project are used."
                     : "Every project uses your recording.")
                  : "Each project learns your voice from your best takes there (about 8 seconds needed). Good for singing, where your sung voice differs from your speaking voice.")
                 .font(.caption)
@@ -287,3 +299,69 @@ struct MyVoiceSettingsSection: View {
     }
 }
 #endif
+
+/// The passage to read, scrolling like a teleprompter while recording. A
+/// pure function of the time since recording started: words already due are
+/// dimmed, the rest stay bright, and the text moves up so the next words sit
+/// near the top third of the box.
+struct Teleprompter: View {
+    let passage: String
+    /// When recording started; nil shows the passage still, from the top.
+    let startedAt: Date?
+    var wordsPerSecond: Double = 2.5
+
+    enum Pace: String, CaseIterable {
+        case slower, normal, faster
+        var title: String { rawValue.capitalized }
+        var wordsPerSecond: Double {
+            switch self { case .slower: 2.0; case .normal: 2.5; case .faster: 3.0 }
+        }
+    }
+
+    /// Seconds before the first word is due, to take a breath.
+    static let lead: Double = 1.0
+    static let height: CGFloat = 156
+
+    @State private var contentHeight: CGFloat = 0
+    private var words: [Substring] { passage.split(separator: " ") }
+
+    var body: some View {
+        TimelineView(.animation(paused: startedAt == nil)) { context in
+            let elapsed = startedAt.map { context.date.timeIntervalSince($0) }
+            let due = elapsed.map { max(0, ($0 - Self.lead) * wordsPerSecond) }
+            let progress = min(1, (due ?? 0) / Double(max(1, words.count)))
+            let target = -(progress * contentHeight - Self.height * 0.3)
+            let offset = min(0, max(-(contentHeight - Self.height + 24), target))
+            text(due: due)
+                .font(.system(size: 24, weight: .medium))
+                .lineSpacing(6)
+                .padding(.horizontal, 18)
+                .padding(.vertical, 12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
+                .offset(y: contentHeight > Self.height ? offset : 0)
+                // The text runs past the box; clipping hides it but doesn't
+                // stop it catching clicks meant for the buttons below.
+                .allowsHitTesting(false)
+                .frame(height: Self.height, alignment: .top)
+                .clipped()
+                .contentShape(Rectangle())
+                .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.08),
+                                             .init(color: .black, location: 0.85), .init(color: .clear, location: 1)],
+                                     startPoint: .top, endPoint: .bottom))
+                .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 10))
+        }
+    }
+
+    private func text(due: Double?) -> Text {
+        guard let due else { return Text(passage) }
+        var out = AttributedString()
+        for (i, word) in words.enumerated() {
+            var w = AttributedString(i == 0 ? String(word) : " " + word)
+            w.foregroundColor = Double(i) < due.rounded(.down) ? Color.secondary.opacity(0.6) : Color.primary
+            out += w
+        }
+        return Text(out)
+    }
+}

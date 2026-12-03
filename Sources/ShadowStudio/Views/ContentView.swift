@@ -57,6 +57,9 @@ struct ContentView: View {
         .sheet(isPresented: $model.isShowingNewScript) {
             NewScriptSheet(model: model)
         }
+        .sheet(item: $model.takeEditor) { editor in
+            TakeEditorView(model: model, editor: editor)
+        }
         .sheet(isPresented: $model.isShowingNewSong) {
             NewSongSheet(model: model)
         }
@@ -235,11 +238,13 @@ private struct SlicingOverlay: View {
         ZStack {
             Rectangle().fill(.black.opacity(0.25)).ignoresSafeArea()
             VStack(spacing: 14) {
-                Text(model.sliceProgress < 0.4 ? "Finding pauses…" : "Cutting phrases…")
+                let progress = model.splitProgress ?? model.sliceProgress
+                Text(model.splitProgress != nil ? "Separating the singer from the music…"
+                     : model.sliceProgress < 0.4 ? "Finding pauses…" : "Cutting phrases…")
                     .font(.headline)
-                ProgressView(value: model.sliceProgress)
+                ProgressView(value: progress)
                     .frame(width: 280)
-                Text("\(Int(model.sliceProgress * 100))%")
+                Text("\(Int(progress * 100))%")
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
                 Button("Cancel", role: .cancel) { model.cancelSlicing() }

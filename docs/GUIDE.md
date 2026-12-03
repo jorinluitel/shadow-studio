@@ -15,6 +15,7 @@ Shadow Studio helps you practise speaking or singing by **shadowing**: listen to
 - [Hands-free](#hands-free)
 - [Fix wrong words](#fix-wrong-words)
 - [Takes and the phrase list](#takes-and-the-phrase-list)
+- [Editing a take](#editing-a-take)
 - [Exporting](#exporting)
 - [Settings](#settings)
 - [Keyboard shortcuts](#keyboard-shortcuts)
@@ -91,10 +92,11 @@ While it's on:
 The quickest start: read a short passage once, and every project can use it.
 
 1. Open **Settings ▸ My Voice** and click **Record Your Voice…** (the bar also offers it while your voice isn't known yet).
-2. Click **Start Recording** and read the passage out loud in your normal voice. It takes about 20 seconds.
-3. Click **Stop and Use It**. **Play It Back** lets you hear what it kept. **Record Again…** replaces it.
+2. Click **Start Recording** and read the passage out loud in your normal voice, about 25 seconds. The passage scrolls like a teleprompter: words still to read are bright, and words already due fade. **Scroll speed** (Slower / Normal / Faster) sets its pace.
+3. Click **Stop**, then **Play It Back** to hear it. If you like it, click **Use This Recording**; if not, **Record Again**. Until you choose, your current voice stays in use, and **Close** throws the new recording away.
+4. Later, **Record Again…** in Settings records a new one the same way, and **Play Current Voice** plays the one in use.
 
-<img src="guide/my-voice-record.png" width="520" alt="The Record Your Voice window: a short passage to read, a level meter and timer, and Start Recording">
+<img src="guide/my-voice-record.png" width="520" alt="The Record Your Voice window: the passage in a teleprompter box, Scroll speed, a level meter and timer">
 
 <img src="guide/my-voice-settings.png" width="520" alt="Settings ▸ My Voice: Your voice (Recorded · 12 s, Play, Record Again), Learn my voice from, and the voice converter">
 
@@ -209,7 +211,12 @@ The middle of the window shows the current phrase:
 
 ## Song projects
 
-**New Song Project… (⌥⌘N)** needs a vocal-only track (the singer alone). A backing track and pasted lyrics are optional.
+**New Song Project… (⌥⌘N)** starts from either:
+
+- **Full song (singer + music):** the song as you'd listen to it (MP3, M4A, WAV…). The Mac separates the singer from the music, about a minute or two for a 3-minute song, then cuts phrases from the singer. The first time, click **Set Up (about 530 MB)**; it's done once and works offline after that.
+- **Separate stems:** a vocal-only track (the singer alone) and, if you have it, the backing track without the singer.
+
+Pasted lyrics are optional either way.
 
 ![A song project: the lyrics and the melody card, with the singer's notes turning green where the take hit them](guide/song.png)
 
@@ -219,7 +226,9 @@ The middle of the window shows the current phrase:
 - **Record (Space):**
   - The backing starts 1.5 seconds early, with the singer quietly as a guide.
   - The take stops by itself.
-  - Use headphones; the app warns you if sound is coming from the speakers.
+  - Use headphones if you can. The microphone hears the Mac's speakers, so anything playing during a take is recorded into it.
+  - On the Mac's speakers, **Mute the guide singer while recording** (on by default, under the song controls and in **Settings ▸ Audio**) keeps the guide out of your takes. Turn it off to hear the guide on the speakers anyway. The backing still plays on the speakers and can be heard in takes.
+  - Takes recorded before won't change: record them again for clean ones.
 - **Score:**
   - It covers pitch, timing and how much of the phrase you sang, for example "pitch 92% · 15¢ flat · 80 ms late".
   - 75 or more is good. 50–75 is worth a listen.
@@ -294,8 +303,8 @@ To control it:
 
 ![Fix on a phrase whose words were all missed: the words being fixed are outlined and the Fix bar says what it's doing](guide/fix.png)
 
-When the words pass, the app does what you chose in **Settings ▸ Fix loop**:
-- **Practice only:** nothing is saved.
+When the words pass, the app does what you chose in **When the words pass** on the Fix bar (the same setting as **Settings ▸ Fix loop**). To re-record only the wrong words, choose **Patch into my take**:
+- **Practice only** (the default): nothing is saved.
 - **Record the whole phrase:** one more take of the full line.
 - **Patch into my take:** the good attempt is joined into your take with smooth joins and matched loudness. It's saved as a new take, and your original is kept.
 - **Ask me each time.**
@@ -315,7 +324,24 @@ When the words pass, the app does what you chose in **Settings ▸ Fix loop**:
 - Lists every take of the phrase. Click one to play it.
 - **★** marks the take used in the export.
 - The trash button moves a take to the Trash.
+- The waveform button (or right-click ▸ **Edit Take…**) opens the take in the editor; see [Editing a take](#editing-a-take). Edited takes show a ✂.
 - Also has **Export…**, **Show in Finder** and **Open Project Folder**.
+
+---
+
+## Editing a take
+
+The take editor shows the reference phrase above your take, on the same time scale, so you can see where they differ.
+
+- **Select:** drag across your take. Click to set where Play starts. **Select All (⌘A)**.
+- **Play (Space)** plays the selection, or the whole take. Tick **Loop** to repeat the selection.
+- **Zoom:** the slider, or **⌘−** and **⌘=**. Scroll sideways when zoomed in.
+- **Trim to Selection** keeps only the selection. **Delete (⌫)** cuts it out, with a short cross-fade so the join doesn't click. **Silence** makes it quiet but keeps its length.
+- **Fade In / Fade Out** across the selection, or the first or last half second.
+- **Volume:** +6 to −6 dB on the selection or the whole take. A raise stops before it would distort, and says so.
+- **Match Reference Length** stretches or squeezes your voice (first sound to last) to the reference's length **without changing its pitch**. The quiet before and after stays as it is. In song projects the take is also moved so your voice starts where the singer's does.
+- **Undo / Redo (⌘Z / ⇧⌘Z)** go back through every edit, named ("Undo Fade Out").
+- **Save (⌘S)** writes the take and checks it again. The first time a take is saved, the recording is kept in `takes/originals/`; **Revert to Recording** brings it back (and can be undone too). **Cancel** asks before throwing edits away.
 
 ---
 
@@ -351,10 +377,11 @@ Open **Shadow Studio ▸ Settings (⌘,)**.
 
 | Section | What it sets |
 |---|---|
-| **Audio** | microphone and speakers/headphones; "System default" follows macOS |
+| **Audio** | microphone and speakers/headphones ("System default" follows macOS); songs: mute the guide singer while recording on the Mac's speakers |
 | **Hands-free** | skip phrases that already have a take; read script lines aloud first; how long a silence ends a take |
 | **Fix loop** | what happens when the words pass |
 | **My Voice** | record your voice; learn it from your recording or from each project's takes; set up or remove the voice converter |
+| **Song splitter** | set up or remove the splitter that separates a full song into singer and music |
 | **Read Aloud voice** | the Mac voice used for script projects |
 
 ---
@@ -396,7 +423,7 @@ Each project is a folder in **Documents ▸ Shadow Studio**:
 | `reference/` | the reference phrases (recording projects) |
 | `script.md` | the script (script projects) |
 | `stems/` | the vocal and backing tracks (song projects) |
-| `takes/` | your recordings |
+| `takes/` | your recordings (`takes/originals/` keeps the recording of each edited take) |
 | `myvoice/` | your voice sample and the phrases made in your voice |
 | `exports/` | exported audio, markers and subtitles |
 

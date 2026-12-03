@@ -17,6 +17,8 @@ mkdir -p "$DIR"
 cd "$DIR"
 export UV_PYTHON_INSTALL_DIR="$DIR/python"
 export UV_CACHE_DIR="$DIR/.uv-cache"
+# Slow connections: big downloads (Python, PyTorch) need longer than 30 s.
+export UV_HTTP_TIMEOUT="${UV_HTTP_TIMEOUT:-600}"
 
 echo "STEP 1/$TOTAL Getting the installer"
 UV="$(command -v uv || true)"

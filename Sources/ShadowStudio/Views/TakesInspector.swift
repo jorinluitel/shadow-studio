@@ -45,7 +45,9 @@ struct TakesInspector: View {
                                 .flatMap { $0.scores.count == clip?.words.count ? $0.accuracy : nil },
                             singing: model.isSongProject,
                             isChecking: model.isEvaluating(url),
+                            isEdited: model.isEdited(url),
                             onPlay: { model.playTake(i) },
+                            onEdit: { model.editTake(i) },
                             onSelect: { model.selectTake(i) },
                             onDelete: { takeToDelete = i }
                         )
@@ -193,7 +195,9 @@ private struct TakeRow: View {
     let accuracy: Double?
     var singing = false
     let isChecking: Bool
+    var isEdited = false
     let onPlay: () -> Void
+    let onEdit: () -> Void
     let onSelect: () -> Void
     let onDelete: () -> Void
 
@@ -208,8 +212,16 @@ private struct TakeRow: View {
             .help(isPlaying ? "Stop" : "Play take \(number)")
 
             VStack(alignment: .leading, spacing: 1) {
-                Text("Take \(number)")
-                    .fontWeight(isSelected ? .semibold : .regular)
+                HStack(spacing: 4) {
+                    Text("Take \(number)")
+                        .fontWeight(isSelected ? .semibold : .regular)
+                    if isEdited {
+                        Image(systemName: "scissors")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                            .help("Edited (the recording is kept)")
+                    }
+                }
                 if let duration {
                     Text(String(format: "%.1f s", duration))
                         .font(.caption)
@@ -231,6 +243,14 @@ private struct TakeRow: View {
                     .help(singing ? "Mostly pitch (within a quarter tone, any octave), partly timing" : "Words said clearly (close words count half)")
             }
 
+            Button(action: onEdit) {
+                Image(systemName: "waveform.badge.magnifyingglass")
+                    .foregroundStyle(.secondary)
+            }
+            .buttonStyle(.plain)
+            .help("Edit take \(number): trim, cut, fade, volume, match the reference's length")
+            .accessibilityLabel("Edit Take \(number)")
+
             Button(action: onSelect) {
                 Image(systemName: isSelected ? "star.fill" : "star")
                     .foregroundStyle(isSelected ? .yellow : .secondary)
@@ -249,6 +269,7 @@ private struct TakeRow: View {
         .contextMenu {
             Button(isPlaying ? "Stop" : "Play", action: onPlay)
             Button("Use for Export", action: onSelect)
+            Button("Edit Take…", action: onEdit)
             Divider()
             Button("Delete…", role: .destructive, action: onDelete)
         }

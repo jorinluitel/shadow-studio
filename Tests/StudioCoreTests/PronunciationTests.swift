@@ -65,6 +65,17 @@ struct PronunciationTests {
         #expect(r.statuses == [.matched, .matched, .matched, .matched, .matched, .matched, .matched])
     }
 
+    @Test("Clock times match however they're heard")
+    func clockTimes() {
+        for heard in ["at exactly 2:17 p.m.", "at exactly two seventeen PM", "at exactly 2.17 p.m.", "at exactly two-seventeen p.m."] {
+            let r = PronunciationEvaluator.evaluate(expected: words("at exactly 2:17 p.m."), heard: words(heard))
+            #expect(r.statuses == [.matched, .matched, .matched, .matched], "\(heard)")
+        }
+        #expect(PronunciationEvaluator.normalize("2:05") == "twoohfive")
+        #expect(PronunciationEvaluator.normalize("10:00,") == "tenoclock")
+        #expect(PronunciationEvaluator.spellTime("3.5") == nil)
+    }
+
     @Test("Nothing heard → every word missed, 0%")
     func silence() {
         let r = PronunciationEvaluator.evaluate(expected: words("hello there"), heard: [])

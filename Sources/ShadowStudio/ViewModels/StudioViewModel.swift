@@ -65,6 +65,12 @@ final class StudioViewModel {
 
     private(set) var isSlicing = false
     private(set) var sliceProgress: Double = 0
+    /// While a full song is being separated into singer and music (0…1).
+    private(set) var splitProgress: Double?
+    private(set) var songSplitterInstalled = SongSplitter.isInstalled
+    private(set) var songSplitterSetupStep: (step: Int, total: Int, text: String)?
+    private(set) var songSplitterSetupError: String?
+    private(set) var songSplitterDiskSize: Int64?
     private(set) var isExporting = false
     private(set) var exportProgress: Double = 0
     private(set) var lastExport: ExportResult?
@@ -188,6 +194,14 @@ final class StudioViewModel {
     var handsFreeSkipRecorded = true {
         didSet { UserDefaults.standard.set(handsFreeSkipRecorded, forKey: Keys.handsFreeSkipRecorded) }
     }
+    /// Songs: no guide singer while recording through the Mac's own
+    /// speakers, so the mic doesn't record it into your take.
+    var muteGuideOnSpeakers = true {
+        didSet {
+            UserDefaults.standard.set(muteGuideOnSpeakers, forKey: Keys.muteGuideOnSpeakers)
+            if transport == .recording, let info = song { audio.setStemVolumes([recordingGuideLevel(info), info.backingLevel]) }
+        }
+    }
     private var detector = SpeechEndDetector()
     /// Bumped whenever hands-free changes step, so late callbacks are ignored.
     private var handsFreeToken = 0
@@ -305,6 +319,8 @@ final class StudioViewModel {
     /// What happened with the last voice-sample recording.
     var voiceSampleMessage: (text: String, ok: Bool)?
     private var voiceSampleURL: URL?
+    /// A new recording of you, held until you choose to use it.
+    private(set) var pendingVoiceRecording: URL?
     private var voiceSampleAutoStop: Task<Void, Never>?
     /// "Make all in my voice": how far it's got.
     private(set) var myVoiceBatch: (done: Int, total: Int, failed: Int, secondsLeft: Double?)?
@@ -318,6 +334,8 @@ final class StudioViewModel {
 
     /// The "New Song Project" sheet is open.
     var isShowingNewSong = false
+    /// The take open in the waveform editor.
+    var takeEditor: TakeEditorModel?
     /// Song time of the take being recorded's first sample (once the backing started).
     private(set) var liveSongStart: TimeInterval?
     /// Where the backing started for the take being recorded (song seconds).
@@ -348,6 +366,7 @@ final class StudioViewModel {
         static let handsFreeSilence = "handsFreeSilence"
         static let handsFreeReadAloud = "handsFreeReadAloud"
         static let handsFreeSkipRecorded = "handsFreeSkipRecorded"
+        static let muteGuideOnSpeakers = "muteGuideOnSpeakers"
         static let useMyVoice = "useMyVoice"
         static let myVoiceSource = "myVoiceSource"
     }
@@ -388,8 +407,13 @@ final class StudioViewModel {
         if silence >= 0.5, silence <= 4 { handsFreeSilence = silence }
         handsFreeReadAloud = defaults.bool(forKey: Keys.handsFreeReadAloud)
         if defaults.object(forKey: Keys.handsFreeSkipRecorded) != nil { handsFreeSkipRecorded = defaults.bool(forKey: Keys.handsFreeSkipRecorded) }
+        if defaults.object(forKey: Keys.muteGuideOnSpeakers) != nil { muteGuideOnSpeakers = defaults.bool(forKey: Keys.muteGuideOnSpeakers) }
         audio.onPlaybackFinished = { [weak self] in
             guard let self else { return }
+            if let editor = self.takeEditor, editor.isPlaying {
+                editor.playbackFinished()
+                return
+            }
             self.speakingClipIndex = nil
             self.spokenLine = nil
             if self.transport != .recording { self.transport = .idle }
@@ -993,6 +1017,7 @@ final class StudioViewModel {
         session = s
         persist()
         loadPitchIfNeeded()
+        TakeOriginals.remove(url)
         #if os(macOS)
         // Recoverable from the Trash.
         if (try? FileManager.default.trashItem(at: url, resultingItemURL: nil)) == nil {
@@ -1004,6 +1029,63 @@ final class StudioViewModel {
         waveforms[url.path] = nil
         durations[url.path] = nil
     }
+
+    // MARK: - Take editor
+
+    /// Opens a take of the current phrase in the waveform editor.
+    func editTake(_ takeIndex: Int) {
+        guard let clip = activeClip, clip.userTakes.indices.contains(takeIndex) else { return }
+        stopAll()
+        let url = clip.userTakes[takeIndex]
+        do {
+            takeEditor = try TakeEditorModel(takeURL: url, takeNumber: takeIndex + 1, clip: clip,
+                                             songStart: clip.takeSongStarts[url.lastPathComponent], engine: audio)
+        } catch {
+            alertMessage = "Couldn't open the take: \(error.localizedDescription)"
+        }
+    }
+
+    func closeTakeEditor() {
+        takeEditor?.stop()
+        takeEditor = nil
+    }
+
+    /// Writes the edited take (the recording is kept in takes/originals the
+    /// first time), moves a song take on the timeline if its start was cut,
+    /// and checks it again.
+    func saveTakeEditor() {
+        guard let editor = takeEditor else { return }
+        editor.stop()
+        guard editor.isEdited else { takeEditor = nil; return }
+        guard var s = session, let ci = s.clips.firstIndex(where: { $0.id == editor.clipID }),
+              s.clips[ci].userTakes.contains(editor.takeURL) else {
+            takeEditor = nil
+            return
+        }
+        let url = editor.takeURL, name = url.lastPathComponent
+        do {
+            try TakeOriginals.keepOriginal(of: url, songStart: s.clips[ci].takeSongStarts[name])
+            try editor.audio.write(to: url)
+        } catch {
+            alertMessage = "Couldn't save the take: \(error.localizedDescription)"
+            return
+        }
+        s.clips[ci].takeEvaluations[name] = nil
+        s.clips[ci].takePitchMap[name] = nil
+        s.clips[ci].singingEvaluations[name] = nil
+        if let start = s.clips[ci].takeSongStarts[name] { s.clips[ci].takeSongStarts[name] = start + editor.audio.timelineStart }
+        coachingNotes[name] = nil
+        session = s
+        persist()
+        waveforms[url.path] = nil
+        durations[url.path] = nil
+        takeEditor = nil
+        loadPitchIfNeeded()
+        if s.isSongProject { evaluateSungTake(url: url, clipIndex: ci) } else { evaluateTake(url: url, clipIndex: ci) }
+    }
+
+    /// True once a take has been edited and saved (its recording is kept).
+    func isEdited(_ take: URL) -> Bool { TakeOriginals.hasOriginal(take) }
 
     // MARK: - Delivery style
 
@@ -1326,6 +1408,12 @@ final class StudioViewModel {
         let id = AudioDeviceService.device(uid: outputDeviceUID)?.id ?? AudioDeviceService.defaultDevice(input: false)
         return outputDevices.first { $0.id == id }?.isBuiltInSpeaker ?? false
     }
+
+    /// The guide singer is silent while recording (muted on the Mac's speakers).
+    var guideMutedWhileRecording: Bool { muteGuideOnSpeakers && outputIsBuiltInSpeaker }
+
+    /// How loud the guide singer plays under a take.
+    func recordingGuideLevel(_ info: SongInfo) -> Float { guideMutedWhileRecording ? 0 : info.guideLevel }
 
     /// Name of the microphone takes are recorded from.
     var inputDeviceName: String {
@@ -2121,12 +2209,22 @@ private extension Float {
 extension StudioViewModel {
     /// Creates a song project: the stems are copied in, the vocal is cut
     /// into phrases at its breaths, and pasted lyrics are laid over them.
-    func createSongProject(name rawName: String, vocal: URL, backing: URL?, lyrics: String) {
-        guard !isSlicing else { return }
+    /// A song project from a full song (singer and music together): the song
+    /// is separated into a vocal stem and a backing track first.
+    func createSongProject(name: String, fullSong: URL, lyrics: String) {
+        createSongProject(name: name, vocal: nil, backing: nil, fullSong: fullSong, lyrics: lyrics)
+    }
+
+    func createSongProject(name rawName: String, vocal: URL?, backing: URL?, fullSong: URL? = nil, lyrics: String) {
+        guard !isSlicing, let source = fullSong ?? vocal else { return }
+        if fullSong != nil, !songSplitterInstalled {
+            alertMessage = "Set up the song splitter first (in the New Song window or Settings)."
+            return
+        }
         stopAll()
         stopGeneratingScripts()
         let trimmed = rawName.trimmingCharacters(in: .whitespacesAndNewlines)
-        let name = (trimmed.isEmpty ? vocal.deletingPathExtension().lastPathComponent : trimmed).replacingOccurrences(of: "/", with: "-")
+        let name = (trimmed.isEmpty ? source.deletingPathExtension().lastPathComponent : trimmed).replacingOccurrences(of: "/", with: "-")
         let directory: URL
         do {
             directory = try Self.newProjectDirectory(named: name)
@@ -2138,8 +2236,25 @@ extension StudioViewModel {
         isSlicing = true
         sliceProgress = 0
         sliceTask = Task {
-            defer { isSlicing = false }
+            defer { isSlicing = false; splitProgress = nil }
+            let work = FileManager.default.temporaryDirectory.appending(path: "song-\(UUID().uuidString)", directoryHint: .isDirectory)
+            defer { try? FileManager.default.removeItem(at: work) }
             do {
+                var vocal = vocal, backing = backing
+                if let fullSong {
+                    try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
+                    let v = work.appending(path: "vocal.wav"), b = work.appending(path: "backing.wav")
+                    splitProgress = 0
+                    let split = SongSplitter.split(song: fullSong, vocal: v, backing: b, script: Self.bundledScript("stems", "separate.py"))
+                    try await withTaskCancellationHandler {
+                        for await p in split.progress { splitProgress = p }
+                        try await split.value
+                    } onCancel: { split.cancel() }
+                    splitProgress = nil
+                    vocal = v
+                    backing = b
+                }
+                guard let vocal else { return }
                 let job = SongProjectBuilder.make(name: name, directory: directory, vocal: vocal, backing: backing, lyrics: lyrics)
                 for await p in job.progress { sliceProgress = p }
                 let newSession = try await job.value
@@ -2253,7 +2368,7 @@ extension StudioViewModel {
                 let from = max(0, clip.startTime - Self.songCountIn)
                 let to = clip.endTime + 0.6
                 let clock = audio.recordingClock
-                try audio.play(stems: stems(info, vocal: info.guideLevel), from: from, to: to, semitones: info.keyShift)
+                try audio.play(stems: stems(info, vocal: recordingGuideLevel(info)), from: from, to: to, semitones: info.keyShift)
                 // What you sing at song time t lands in the take at
                 // t − from + clock + the delays out to your ears and back in.
                 liveSongPlayFrom = from
@@ -2344,7 +2459,7 @@ extension StudioViewModel {
         session = s
         // Heard straight away while playing.
         if audio.isPlaying {
-            audio.setStemVolumes([transport == .recording ? info.guideLevel : info.referenceLevel, info.backingLevel])
+            audio.setStemVolumes([transport == .recording ? recordingGuideLevel(info) : info.referenceLevel, info.backingLevel])
         }
     }
 
@@ -2673,7 +2788,7 @@ extension StudioViewModel {
             return nil
         }
         guard await buildMyVoiceSample() else {
-            alertMessage = "There isn't enough of your voice yet. Record your voice in Settings ▸ My Voice (about 20 seconds of reading), or record about \(Int((myVoiceShortBy ?? MyVoice.minimumSeconds).rounded(.up))) s more of takes in this project."
+            alertMessage = "There isn't enough of your voice yet. Record your voice in Settings ▸ My Voice (about 25 seconds of reading), or record about \(Int((myVoiceShortBy ?? MyVoice.minimumSeconds).rounded(.up))) s more of takes in this project."
             return nil
         }
         let script = isScriptProject
@@ -2732,6 +2847,7 @@ extension StudioViewModel {
     /// Starts recording you reading, for the voice sample every project can use.
     func startVoiceSampleRecording() {
         guard !isRecordingVoiceSample else { return }
+        discardPendingVoiceRecording()
         stopAll()
         let store = MyVoice.recordedStore
         do {
@@ -2760,34 +2876,57 @@ extension StudioViewModel {
         }
     }
 
-    /// Stops recording and makes the sample (when there's enough voice).
+    /// Stops recording. A recording with enough voice is held for you to
+    /// play back and then use (`useVoiceSampleRecording`) or record again;
+    /// until then the voice in use doesn't change.
     func finishVoiceSampleRecording() {
         guard isRecordingVoiceSample, let url = voiceSampleURL else { return }
         voiceSampleAutoStop?.cancel()
         audio.stopRecording()
         isRecordingVoiceSample = false
-        let store = MyVoice.recordedStore
+        voiceSampleURL = nil
         Task {
-            let result = await Task.detached { () -> (MyVoice.Sample?, Double?) in
-                let sample = try? MyVoice.buildRecordedSample(from: url, store: store)
-                return (sample, MyVoice.voiceSeconds(in: url))
-            }.value
-            guard let sample = result.0 else {
+            let seconds = await Task.detached { MyVoice.voiceSeconds(in: url) }.value ?? 0
+            guard seconds >= MyVoice.minimumSeconds else {
                 try? FileManager.default.removeItem(at: url)
-                let got = Int((result.1 ?? 0).rounded())
-                voiceSampleMessage = ("Only \(got) s of your voice was heard. Read for at least 15 seconds and try again.", false)
+                voiceSampleMessage = ("Only \(Int(seconds.rounded())) s of your voice was heard. Read the whole passage and try again.", false)
                 return
             }
+            pendingVoiceRecording = url
+            voiceSampleMessage = ("Recorded. Play it back, then use it or record again.", true)
+        }
+    }
+
+    /// Makes the held recording the voice every project uses.
+    func useVoiceSampleRecording() {
+        guard let url = pendingVoiceRecording else { return }
+        stopAll()
+        let store = MyVoice.recordedStore
+        Task {
+            let sample = await Task.detached { try? MyVoice.buildRecordedSample(from: url, store: store) }.value
+            guard let sample else {
+                voiceSampleMessage = ("Couldn't use that recording. Try recording again.", false)
+                return
+            }
+            pendingVoiceRecording = nil
             // Keep only this recording.
             let files = (try? FileManager.default.contentsOfDirectory(at: store.directory, includingPropertiesForKeys: nil)) ?? []
             for f in files where f.lastPathComponent.hasPrefix("recording-") && f != url { try? FileManager.default.removeItem(at: f) }
             recordedVoiceSample = sample
-            voiceSampleMessage = ("Got \(Int(sample.seconds.rounded())) s of your voice. Every project can use it now.", true)
+            voiceSampleMessage = ("Using this recording. Every project can use it now.", true)
             if myVoiceSource == .recorded {
                 if let s = session { MyVoice.Store(project: s).removeConverted(except: sample) }
                 myVoiceProjectChanged()
             }
         }
+    }
+
+    /// Throws away a recording that wasn't used; the voice in use stays.
+    func discardPendingVoiceRecording() {
+        guard let url = pendingVoiceRecording else { return }
+        if audio.isPlaying { stopAll() }
+        try? FileManager.default.removeItem(at: url)
+        pendingVoiceRecording = nil
     }
 
     func cancelVoiceSampleRecording() {
@@ -2796,11 +2935,12 @@ extension StudioViewModel {
         audio.stopRecording()
         isRecordingVoiceSample = false
         if let url = voiceSampleURL { try? FileManager.default.removeItem(at: url) }
+        voiceSampleURL = nil
     }
 
-    /// Plays the voice sample in use.
+    /// Plays the recording waiting to be used, else the voice sample in use.
     func playVoiceSample() {
-        guard let url = myVoiceVoiceURL, FileManager.default.fileExists(atPath: url.path) else { return }
+        guard let url = pendingVoiceRecording ?? myVoiceVoiceURL, FileManager.default.fileExists(atPath: url.path) else { return }
         stopAll()
         try? audio.play(url: url)
     }
@@ -2869,15 +3009,57 @@ extension StudioViewModel {
     }
 
     /// Bundled with the app (Contents/Resources/myvoice); the source tree when run from Xcode or `swift run`.
-    static func myVoiceResource(_ name: String) -> URL {
-        if let url = Bundle.main.url(forResource: name, withExtension: nil, subdirectory: "myvoice") { return url }
+    static func myVoiceResource(_ name: String) -> URL { bundledScript("myvoice", name) }
+
+    /// A helper script bundled with the app (Contents/Resources/<folder>);
+    /// the source tree's scripts/<folder> when run from Xcode or `swift run`.
+    static func bundledScript(_ folder: String, _ name: String) -> URL {
+        if let url = Bundle.main.url(forResource: name, withExtension: nil, subdirectory: folder) { return url }
         #if DEBUG
         // Only in debug builds, so a released app doesn't carry the build machine's folder path.
         return URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-            .appending(path: "scripts/myvoice/\(name)")
+            .appending(path: "scripts/\(folder)/\(name)")
         #else
-        return Bundle.main.bundleURL.appending(path: "Contents/Resources/myvoice/\(name)")
+        return Bundle.main.bundleURL.appending(path: "Contents/Resources/\(folder)/\(name)")
         #endif
+    }
+
+    // MARK: Song splitter
+
+    /// Downloads and sets up the song splitter (Demucs), with progress.
+    func setUpSongSplitter() {
+        guard songSplitterSetupStep == nil else { return }
+        songSplitterSetupError = nil
+        songSplitterSetupStep = (0, 4, "Starting")
+        let stream = SongSplitter.install(setupScript: Self.bundledScript("stems", "setup.sh"), script: Self.bundledScript("stems", "separate.py"))
+        Task {
+            for await event in stream {
+                switch event {
+                case let .step(n, total, text): songSplitterSetupStep = (n, total, text)
+                case .finished:
+                    songSplitterSetupStep = nil
+                    songSplitterInstalled = true
+                    refreshSongSplitterDiskSize()
+                case let .failed(why):
+                    songSplitterSetupStep = nil
+                    songSplitterSetupError = why
+                    songSplitterInstalled = SongSplitter.isInstalled
+                }
+            }
+        }
+    }
+
+    func removeSongSplitter() {
+        do { try SongSplitter.remove() } catch { alertMessage = "Couldn't remove the song splitter: \(error.localizedDescription)" }
+        songSplitterInstalled = SongSplitter.isInstalled
+        songSplitterDiskSize = nil
+    }
+
+    func refreshSongSplitterDiskSize() {
+        Task {
+            let size = await Task.detached { SongSplitter.installedSize() }.value
+            songSplitterDiskSize = size
+        }
     }
 }

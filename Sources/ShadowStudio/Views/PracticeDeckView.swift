@@ -655,6 +655,17 @@ private struct FixBar: View {
                 Spacer(minLength: 8)
                 buttons
             }
+            if model.fix != .choosing, model.fix != .done, model.fix != .patching {
+                Picker("When the words pass:", selection: $model.fixAfterPass) {
+                    ForEach(FixLoop.AfterPass.allCases) { choice in
+                        Text(choice.label).tag(choice)
+                    }
+                }
+                .pickerStyle(.menu)
+                .fixedSize()
+                .font(.callout)
+                .help("Patch into my take re-records only these words and joins them into your take as a new take (the old one is kept). Also in Settings ▸ Fix loop.")
+            }
             if model.fix == .choosing {
                 HStack(spacing: 8) {
                     Button("Practice only") { model.chooseAfterPass(.practiceOnly) }

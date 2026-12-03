@@ -114,6 +114,7 @@ public enum PronunciationEvaluator {
         var w = word.lowercased()
             .replacingOccurrences(of: "’", with: "'")
             .replacingOccurrences(of: "‘", with: "'")
+        if let time = spellTime(w) { return time }
         w = w.filter { $0.isLetter || $0.isNumber || $0 == "'" }
         while w.hasPrefix("'") { w.removeFirst() }
         while w.hasSuffix("'") { w.removeLast() }
@@ -217,6 +218,20 @@ public enum PronunciationEvaluator {
     private static let ones = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
                                "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"]
     private static let tens = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"]
+
+    /// A clock time as it's said, joined: "2:17" → "twoseventeen", "2:05" →
+    /// "twoohfive", "2:00" → "twooclock". Also "2.17" (how the recogniser
+    /// sometimes writes it). Nil for anything else.
+    static func spellTime(_ word: String) -> String? {
+        let w = word.trimmingCharacters(in: .punctuationCharacters.subtracting(CharacterSet(charactersIn: ":")))
+        let parts = w.split(separator: ":", omittingEmptySubsequences: false)
+        let pieces = parts.count == 2 ? parts : w.split(separator: ".", omittingEmptySubsequences: false)
+        guard pieces.count == 2, (1 ... 2).contains(pieces[0].count), pieces[1].count == 2,
+              let h = Int(pieces[0]), let m = Int(pieces[1]), (0 ... 24).contains(h), (0 ... 59).contains(m),
+              let hour = spell(h) else { return nil }
+        if m == 0 { return hour + "oclock" }
+        return hour + (m < 10 ? "oh" : "") + spell(m)!
+    }
 
     /// Spells 0…9999 as one joined word ("21" → "twentyone").
     static func spell(_ n: Int) -> String? {

@@ -302,9 +302,13 @@ struct SongControls: View {
         if let info = model.song {
             VStack(alignment: .leading, spacing: 12) {
                 if model.outputIsBuiltInSpeaker {
-                    Label("Use headphones: through the speakers the backing and guide would be recorded into your take.", systemImage: "headphones")
-                        .font(.callout)
-                        .foregroundStyle(.orange)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Toggle("Mute the guide singer while recording on the Mac's speakers", isOn: $model.muteGuideOnSpeakers)
+                            .help("The microphone hears the speakers, so a guide playing during a take is recorded into it. Headphones keep the guide without that.")
+                        Label(speakerNote(info), systemImage: "headphones")
+                            .font(.callout)
+                            .foregroundStyle(model.muteGuideOnSpeakers && info.backingURL == nil ? Color.secondary : Color.orange)
+                    }
                 }
                 ViewThatFits(in: .horizontal) {
                     HStack(alignment: .top, spacing: 28) {
@@ -355,6 +359,16 @@ struct SongControls: View {
             }
         }
         .help("Moves the song up or down to fit your voice. The backing, the guide and what you're scored against all move together. (⌥⌘↑ / ⌥⌘↓)")
+    }
+
+    private func speakerNote(_ info: SongInfo) -> String {
+        let backing = info.backingURL != nil
+        if model.muteGuideOnSpeakers {
+            return backing
+                ? "The guide singer is muted while you record, so it isn't in your take. The backing still plays and can be heard in takes; headphones keep both out."
+                : "The guide singer is muted while you record, so it isn't in your take. Use headphones to hear it while you sing."
+        }
+        return "Use headphones: through the speakers the \(backing ? "backing and guide" : "guide singer") would be recorded into your take."
     }
 
     /// "This phrase: A3 – E4" (and where it was, after a key change).

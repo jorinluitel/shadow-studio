@@ -1,6 +1,6 @@
 # Shadow Studio
 
-SwiftUI app for macOS 15+ (iOS 18 ready) for vocal shadowing. It slices a long reference recording into short phrases, lets you record each phrase line by line, and exports a stitched master WAV. Each phrase has a karaoke script (word timings), a reference-vs-you pitch view and a per-word pronunciation check. Script projects let you paste a script, narrate it sentence by sentence with style tags, and export chapter WAVs with markers. Song projects add singing practice over a backing track, and My Voice plays any reference in your own voice. Speech recognition is WhisperKit (`openai_whisper-base.en`, Core ML); the voice converter is Seed-VC (optional, run separately); everything else uses Apple frameworks only.
+SwiftUI app for macOS 15+ (iOS 18 ready) for vocal shadowing. It slices a long reference recording into short phrases, lets you record each phrase line by line, and exports a stitched master WAV. Each phrase has a karaoke script (word timings), a reference-vs-you pitch view and a per-word pronunciation check. Script projects let you paste a script, narrate it sentence by sentence with style tags, and export chapter WAVs with markers. Song projects add singing practice over a backing track (from separate stems, or a full song split on the Mac with Demucs), and My Voice plays any reference in your own voice. Speech recognition is WhisperKit (`openai_whisper-base.en`, Core ML); the voice converter is Seed-VC and the song splitter is Demucs (both optional, run separately); everything else uses Apple frameworks only.
 
 **[⬇ Download Shadow Studio](https://github.com/jorinluitel/shadow-studio/releases/latest)** for macOS 15+ on Apple silicon ([how to install](docs/GUIDE.md#download-and-install)).
 What's new: the **[latest release notes](https://github.com/jorinluitel/shadow-studio/releases/latest)**. [All releases](https://github.com/jorinluitel/shadow-studio/releases).
@@ -88,19 +88,20 @@ Click a picture to read about it in the guide.
   - Only those words are checked, for the words and for how the pitch moves. Fragments of up to 4 words are checked leniently ("close" passes).
   - It loops until they pass. Space pauses, Esc or F stops.
   - British spellings now match the recogniser's US spelling ("harbour" = "harbor"), in every take check.
-- **When the words pass** (Settings ▸ Fix loop):
+- **When the words pass** (a menu on the Fix bar, also Settings ▸ Fix loop):
   - **Practice only** (default): nothing is saved.
   - **Record the whole phrase:** one hands-free take of the whole line.
   - **Patch into my take:** the passing attempt is joined into the selected take at the pauses, with matched loudness and blended joins. Several cut positions are tried and each is listened back to, so no word is clipped and no scrap of the old take is left. The result is saved as a new take; the original is unchanged, so play it and star it if it sounds right.
   - **Ask me each time.**
 
 ## Song projects (singing)
-- **New Song Project** (⌥⌘N, or the welcome screen): a vocal stem (the singer alone, required), a backing track (optional) and pasted lyrics (optional). The stems are copied into `stems/`.
+- **New Song Project** (⌥⌘N, or the welcome screen): either a full song, or a vocal stem (the singer alone) plus an optional backing track; pasted lyrics are optional. The stems are copied into `stems/`.
+  - **Full song:** split on the Mac by [Demucs](https://github.com/adefossez/demucs) (MIT, `htdemucs`) into the vocal and the backing (everything else summed), run as a separate program (`scripts/stems/separate.py`) on the CPU (the Apple GPU can't run htdemucs: a convolution over 65,536 channels fails on MPS). About 49 s for a 3-minute song on an M1 when idle; a 2:30 MP3 took 66 s (converting, separating and cutting 22 phrases) with the app and My Voice also running. Checked on a real a cappella vocal mixed with its backing: vocal SDR 20.7 dB, backing 20.0 dB. `scripts/stems/setup.sh` installs it once (uv, Python 3.10, PyTorch 2.5.1, the 80 MB model; about 530 MB on disk) into `~/Library/Application Support/Shadow Studio/Song Splitter`, from the New Song window or Settings ▸ Song splitter; **Remove…** deletes it.
   - Phrases are cut from the vocal at its breaths.
   - Lyrics are spread over the phrases at once; after the Mac has listened to each phrase they're matched again using the words it caught (labels like `[Chorus]` are skipped; phrases you've already sung keep their words). Double-click a phrase's lyrics to fix them.
 - **Melody card:** the singer's notes as named bars on a piano roll (C4, E♭4…), your voice over them, notes turning green / orange / red. Any octave counts, so you can sing an octave below or above.
 - **Tuner** while you sing or play a take back: the note you're on, the note to aim for, and how many cents flat or sharp.
-- **Record (Space):** the backing starts 1.5 s before the phrase, with the original singer quietly as a guide; the take stops itself just after the phrase. Use headphones (a warning shows when playing through the built-in speakers).
+- **Record (Space):** the backing starts 1.5 s before the phrase, with the original singer quietly as a guide; the take stops itself just after the phrase. Use headphones: the mic hears the speakers. On the Mac's own speakers the guide is muted while recording (**Mute the guide singer while recording on the Mac's speakers**, on by default, in the song controls and Settings ▸ Audio), so it isn't recorded into takes; the backing still plays.
 - **Score:** pitch (full credit within 35 cents of the note, none beyond 100), plus timing (how early or late your phrase sat) and how much of the phrase you sang. Good at 75+, worth a listen at 50–75. The card says e.g. "pitch 92% · 15¢ flat · 80 ms late".
 - **R** plays the phrase (singer + backing); **P** plays your take over the backing, in the key you sang it in.
 - **Key:** −6 to +6 semitones (Song menu, ⌥⌘↑ / ⌥⌘↓, or the controls under the melody). The backing, the guide and the notes you're scored against all move together; the card shows the phrase's range before and after. Takes scored in another key say so.
@@ -108,10 +109,17 @@ Click a picture to read about it in the guide.
 - **Export Song:** your vocal alone on the song's timeline, and your vocal over the backing (transposed to your key), both 48 kHz 24-bit WAV, full song length.
 - Hands-free and Fix stay speech features for now.
 
+## Take editor
+- **Edit Take** (the waveform button on a take, or right-click): the reference phrase above the take on one time scale; drag to select, click to set the play point, zoom 1–40×, play the selection or loop it.
+- **Edits:** trim to selection, delete (5 ms equal-power cross-fade at the join), silence (5 ms ramps), fade in / out (equal-power), volume ±1/3/6 dB (capped below clipping).
+- **Match Reference Length:** the voice (first to last sound, 40 dB below the loudest 10 ms) is stretched to the reference's voice length with `AVAudioUnitTimePitch` (rate only, overlap 32) rendered offline, so pitch is unchanged; the unit's output is trimmed to the exact frame count and both joins are cross-faded. Song takes also get a new song start so the voice starts where the singer's does. Checked in tests: a 220 Hz tone stretched 0.75× and 1.3× stays 220 Hz (±4 Hz), lengths are exact, the onset lands within 5 ms.
+- **Undo / redo** keep whole versions (takes are seconds long). **Save** keeps the recording once in `takes/originals/` (with a JSON note of a song take's start), writes the take as 24-bit WAV atomically, clears its old scores and checks it again. **Revert to Recording** loads the kept recording as an undoable edit.
+- Code: `EditableAudio`, `EditHistory`, `TakeOriginals` in `Sources/StudioCore/Services/TakeEditing.swift`; `TakeEditorModel`, `TakeEditorView`.
+
 ## My Voice (the reference in your own voice)
 - **Original | My voice** on the Reference / Singer card. "My voice" plays the reference phrase re-voiced in your voice: same words, timing, rise and fall (speech) or melody and key (songs). Hearing the delivery without the difference in voice makes it easier to copy.
 - **Your voice** comes from one of two places (Settings ▸ My Voice ▸ **Learn my voice from**):
-  - **My recording (every project)**, the default: **Record Your Voice…** has you read a short passage (about 20 s, with a level meter and timer, stopping by itself at 40 s). Silence is trimmed and the first 12 s are kept in `~/Library/Application Support/Shadow Studio/My Voice Sample/`. Under 8 s of voice is turned down with a message. Until you record, each project's takes are used.
+  - **My recording (every project)**, the default: **Record Your Voice…** has you read a short passage (about 25 s) that scrolls like a teleprompter, with the words still to read bright, three scroll speeds, a level meter and a timer; it stops by itself at 40 s. After **Stop** you play it back and choose **Use This Recording** or **Record Again**; the voice in use doesn't change until you choose. Silence is trimmed and the first 12 s are kept in `~/Library/Application Support/Shadow Studio/My Voice Sample/`. Under 8 s of voice is turned down with a message. Until you record, each project's takes are used.
   - **My best takes in each project**: the best-scoring take of each phrase, silence trimmed, joined into a 12 s sample (`myvoice/my-voice-sample.wav`). It needs about 8 s of takes. The ⋯ menu's **Refresh My Voice From My Best Takes** rebuilds it as your takes improve. Better for songs, where the sung voice differs.
   - Phrases made from an older sample are removed when the sample changes.
 - **Make All** (on the "My Voice is on" bar, or **Transport ▸ Make All in My Voice**) makes every phrase or script line in your voice in the background, with a done / total count, a time estimate and **Stop**. Script lines use the same render as R, so the same files are played later.
@@ -152,4 +160,4 @@ The linker embeds Info.plist in the binary, so the mic prompt appears when runni
 ## Keys
 Space = record/stop · R = play reference (script projects: read the line aloud) · ⌥⌘M = My Voice on/off · P = play my take · F = fix wrong words (⌘-click words to choose) · ← / → = previous/next phrase · 1–5 = delivery style · ⌘J = next unrecorded · ⌥→ = next to redo · ⌘N = new script project · ⌥⌘N = new song project · ⌥⌘↑ / ⌥⌘↓ = song key · ⌘O = import · ⇧⌘O = open project · ⌘E = export… · ⇧⌘E = edit script · ⇧⌘H = hands-free (Space pause / continue, Esc stop) · ⌘, = settings · ⇧⌘K = generate karaoke script · double-click the script to correct it
 
-Projects are saved in `~/Documents/Shadow Studio/<name>/`, which holds `session.json` (scripts and take scores are saved there; pitch is recomputed on demand), `reference/` (audio projects), `script.md` (script projects), `stems/` (song projects), `takes/` and `exports/`.
+Projects are saved in `~/Documents/Shadow Studio/<name>/`, which holds `session.json` (scripts and take scores are saved there; pitch is recomputed on demand), `reference/` (audio projects), `script.md` (script projects), `stems/` (song projects), `takes/` (with `takes/originals/` for edited takes) and `exports/`.

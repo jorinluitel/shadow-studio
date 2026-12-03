@@ -36,6 +36,8 @@ cp "$ROOT/Support/Info.plist" "$APP/Contents/Info.plist"
 cp "$ROOT/Support/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
 mkdir -p "$APP/Contents/Resources/myvoice"
 cp "$ROOT/scripts/myvoice/setup.sh" "$ROOT/scripts/myvoice/server.py" "$APP/Contents/Resources/myvoice/"
+mkdir -p "$APP/Contents/Resources/stems"
+cp "$ROOT/scripts/stems/setup.sh" "$ROOT/scripts/stems/separate.py" "$APP/Contents/Resources/stems/"
 printf 'APPL????' > "$APP/Contents/PkgInfo"
 
 codesign --force --sign "$SIGN_ID" --options runtime \

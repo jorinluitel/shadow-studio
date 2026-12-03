@@ -15,6 +15,10 @@ struct SettingsView: View {
                 Text("Used for recording takes, the reference and Read Aloud. “System default” follows System Settings ▸ Sound. If a chosen device is unplugged, the default is used until it's back.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                Toggle("Songs: mute the guide singer while recording on the Mac's speakers", isOn: $model.muteGuideOnSpeakers)
+                Text("The microphone hears the Mac's speakers, so a guide singer playing during a take is recorded into it. With headphones the guide always plays.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
                 if model.outputIsBuiltInSpeaker {
                     Label("Playing through the Mac's speakers. That's fine: recording never starts until the cue has finished, but headphones still give the cleanest takes.", systemImage: "speaker.wave.2")
                         .font(.caption)
@@ -45,6 +49,7 @@ struct SettingsView: View {
                     .foregroundStyle(.secondary)
             }
             MyVoiceSettingsSection(model: model)
+            SongSplitterSettingsSection(model: model)
             Section("Read Aloud voice") {
                 LabeledContent("Voice", value: model.speaker.voiceDescription)
                 if model.speaker.onlyBasicVoices {
