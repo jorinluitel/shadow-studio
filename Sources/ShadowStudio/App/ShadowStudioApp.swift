@@ -88,6 +88,8 @@ struct ShadowStudioApp: App {
             CommandGroup(replacing: .help) {
                 Link("Shadow Studio Guide", destination: URL(string: "https://github.com/jorinluitel/shadow-studio/blob/main/docs/GUIDE.md")!)
                 Link("My Voice (Voice Cloning) Help", destination: URL(string: "https://github.com/jorinluitel/shadow-studio/blob/main/docs/GUIDE.md#my-voice-hear-it-in-your-own-voice")!)
+                Divider()
+                Link("What's New in Shadow Studio", destination: URL(string: "https://github.com/jorinluitel/shadow-studio/releases/latest")!)
             }
             CommandMenu("Song") {
                 Button("Raise Key a Semitone") { model.setKeyShift((model.song?.keyShift ?? 0) + 1) }
